@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Headpop duel</title>
+<meta name="claude:search" content="Headpop duel is a strange first-person shooter played in the browser, everyone against everyone. You are an eyeball with legs, a top hat and a brass instrument, and you pump air into other players' heads until they pop. Before a round you pick one of ten weapons and one of twelve abilities. The fight happens on a wooden deck in a tropical bay with islands, palms and boats around it, and in the middle of the fight the whole place transforms into a desert, deep space, a frozen lake or a lava crater. Play against bots, or host an online free-for-all for up to six people with a four-letter code. Also findable as a weird arena FPS.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: full-bleed 3D canvas; HUD pinned to the edges; the menu is a left-anchored sticker card over the arena. */
+  --plum:#2b1640;
+  --gum:#ff7fa8;
+  --mint:#8ff0c8;
+  --lemon:#ffe46b;
+  --milk:#fff4ea;
+  --sky:#9fd0ff;
+  --display:"Bagel Fat One","Cooper Black","Arial Rounded MT Bold",system-ui,sans-serif;
+  --body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--plum);color:var(--plum);font-family:var(--body);overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;display:none;overflow:hidden}
+#hud.on{display:block}
+#top{position:absolute;top:14px;left:16px;right:16px;display:flex;gap:16px;align-items:flex-start;justify-content:space-between}
+.gauge{flex:0 1 320px;display:flex;flex-direction:column;gap:5px}
+.gauge .lab{font-family:var(--display);font-size:17px;letter-spacing:.04em;color:var(--milk);text-shadow:2px 2px 0 var(--plum)}
+.gauge .lab b{font-family:var(--body);font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;margin-left:6px}
+.track{width:100%;height:18px;border:3px solid var(--plum);border-radius:999px;background:rgba(43,22,64,.55);overflow:hidden}
+.fill{height:100%;width:0;background:var(--mint);border-radius:999px}
+.gauge.danger .track{animation:throb .35s ease-in-out infinite alternate}
+.gauge.danger .fill{background:var(--lemon)}
+@keyframes throb{from{transform:scale(1)}to{transform:scale(1.05)}}
+#board{flex:0 0 auto;min-width:190px;display:flex;flex-direction:column;gap:3px;background:rgba(43,22,64,.55);border:3px solid var(--plum);border-radius:14px;padding:6px 8px}
+.brow{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:var(--milk);font-variant-numeric:tabular-nums}
+.brow i{flex:0 0 auto;width:11px;height:11px;border-radius:50%;border:2px solid var(--plum)}
+.brow span{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow.me span{color:var(--lemon)}
+#event{position:absolute;top:92px;left:50%;transform:translateX(-50%) rotate(-1.5deg);background:var(--lemon);border:3px solid var(--plum);box-shadow:5px 5px 0 var(--plum);border-radius:14px;padding:8px 18px 10px;text-align:center;opacity:0;transition:opacity .25s;min-width:260px}
+#event.on{opacity:1}
+#event .name{font-family:var(--display);font-size:24px;line-height:1.1}
+#event .desc{font-size:13px;font-weight:500}
+#msg{position:absolute;top:30%;left:0;right:0;text-align:center;opacity:0;transition:opacity .15s}
+#msg.on{opacity:1}
+#msg .big{font-family:var(--display);font-size:clamp(54px,11vw,130px);line-height:1;color:var(--milk);text-shadow:5px 5px 0 var(--plum)}
+#msg .sub{font-size:18px;font-weight:700;color:var(--milk);text-shadow:2px 2px 0 var(--plum);margin-top:6px}
+#cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2.5px solid var(--milk);border-radius:50%;box-shadow:0 0 0 1.5px var(--plum),inset 0 0 0 1.5px var(--plum)}
+#cross.hit{border-color:var(--lemon);transform:scale(1.7)}
+#aim{position:absolute;left:0;right:0;top:calc(50% + 22px);text-align:center;font-size:13px;font-weight:700;color:var(--milk);text-shadow:1.5px 1.5px 0 var(--plum);white-space:pre}
+.ntag{position:absolute;left:0;top:0;font-size:12px;font-weight:700;color:var(--plum);background:var(--milk);border:2.5px solid var(--plum);border-radius:999px;padding:1px 8px;white-space:nowrap;will-change:transform}
+#feed{position:absolute;left:16px;bottom:44px;display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:700;color:var(--milk);text-shadow:1.5px 1.5px 0 var(--plum)}
+#tip{position:absolute;left:16px;bottom:14px;font-size:13px;font-weight:700;color:var(--milk);text-shadow:1.5px 1.5px 0 var(--plum);max-width:60%}
+kbd{font-family:var(--body);font-weight:700;background:var(--milk);color:var(--plum);border:2px solid var(--plum);border-radius:6px;padding:0 6px;text-shadow:none}
+#kit{position:absolute;right:16px;bottom:14px;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:13px;font-weight:700;color:var(--milk);text-shadow:1.5px 1.5px 0 var(--plum)}
+#kitA{display:flex;align-items:center;gap:8px;opacity:.75}
+#kitA.ready{opacity:1}
+.cdTrack{width:90px;height:10px;border:2.5px solid var(--plum);border-radius:999px;background:rgba(43,22,64,.55);overflow:hidden}
+#kitCd{height:100%;background:var(--sky);transform-origin:left}
+#kitA.ready #kitCd{background:var(--mint)}
+#vig{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,rgba(255,127,168,0) 38%,rgba(255,127,168,.55) 72%,rgba(255,90,140,.95) 100%)}
+#flash{position:absolute;inset:0;background:var(--milk);opacity:0}
+
+/* ---------- menu card ---------- */
+#menu{position:fixed;inset:0;display:flex;align-items:flex-start;padding:16px 16px 16px clamp(16px,5vw,70px);background:linear-gradient(90deg,rgba(43,22,64,.55),rgba(43,22,64,0) 80%);overflow:auto}
+#menu.off{display:none}
+.card{width:min(560px,100%);background:var(--milk);border:3px solid var(--plum);border-radius:22px;box-shadow:9px 9px 0 var(--plum);padding:18px 22px 16px;display:flex;flex-direction:column;gap:10px;margin:auto 0}
+.card h1{font-family:var(--display);font-weight:400;font-size:clamp(40px,8vw,64px);line-height:.9;margin:0;color:var(--gum);-webkit-text-stroke:2.5px var(--plum);text-shadow:4px 4px 0 var(--plum);text-wrap:balance}
+.card .tag{font-size:15px;font-weight:700;margin:0}
+.card ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.35}
+.card .row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.card .row label,.card .rowlab{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;flex:0 0 100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;flex:0 0 100%}
+.card .desc{flex:0 0 100%;margin:0;font-size:13px;line-height:1.35}
+.seg{font-family:var(--body);font-weight:700;font-size:13.5px;color:var(--plum);background:transparent;border:2.5px solid var(--plum);border-radius:999px;padding:5px 12px;cursor:pointer}
+.seg[aria-pressed="true"]{background:var(--plum);color:var(--milk)}
+#sens{flex:1 1 160px;accent-color:var(--gum)}
+#nm,#code,#invite{font-family:var(--body);font-weight:700;font-size:14px;padding:5px 12px;border:2.5px solid var(--plum);border-radius:999px;background:#fff;color:var(--plum)}
+#nm{flex:0 1 200px;min-width:0}
+#code{letter-spacing:.2em;text-transform:uppercase;width:96px;text-align:center}
+#invite{flex:1 1 180px;min-width:0;font-weight:500;font-size:13px}
+#codeBig{font-family:var(--body);font-weight:700;font-size:clamp(34px,7vw,54px);letter-spacing:.16em;line-height:1;color:var(--plum);background:var(--lemon);border:3px solid var(--plum);border-radius:16px;padding:8px 16px;align-self:flex-start;user-select:text;-webkit-user-select:text}
+#roster{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+#roster li{display:flex;align-items:center;gap:8px;font-size:13.5px;border:2.5px solid var(--plum);border-radius:12px;padding:4px 10px;background:#fff}
+#roster i{flex:0 0 auto;width:13px;height:13px;border-radius:50%;border:2px solid var(--plum)}
+#roster .rn{font-weight:700;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#roster .rk{flex:1 1 auto;font-size:12.5px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#roster b{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.btns{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#go{font-family:var(--display);font-size:24px;color:var(--plum);background:var(--mint);border:3px solid var(--plum);border-radius:16px;box-shadow:5px 5px 0 var(--plum);padding:9px 18px;cursor:pointer}
+#go:hover{transform:translate(-1px,-1px);box-shadow:6px 6px 0 var(--plum)}
+#go:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--plum)}
+.seg:focus-visible,#go:focus-visible,#sens:focus-visible,#nm:focus-visible,#code:focus-visible,#invite:focus-visible{outline:3px solid var(--gum);outline-offset:3px}
+.card .keys{font-size:12.5px;line-height:1.5;margin:0;opacity:.85}
+.card [hidden]{display:none !important}
+#netMsg{flex:0 0 100%;margin:0;font-size:13px;font-weight:700;color:#b3204f}
+#netMsg:empty{display:none}
+#err{position:fixed;left:8px;bottom:8px;right:8px;background:#fff;color:#a00;font:12px monospace;padding:8px;border:2px solid #a00;display:none;white-space:pre-wrap;z-index:9}
+@media (max-width:560px){ .gauge .lab{font-size:14px} #event{top:120px} #board{min-width:150px} }
+@media (prefers-reduced-motion:reduce){ .gauge.danger .track{animation:none} #event,#msg{transition:none} }
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0"></canvas>
+
+<div id="hud">
+  <div id="vig"></div>
+  <div id="flash"></div>
+  <div id="tags"></div>
+  <div id="top">
+    <div class="gauge" id="gMe"><div class="lab">YOUR HEAD<b id="pMe">0%</b></div><div class="track"><div class="fill" id="fMe"></div></div></div>
+    <div id="board"></div>
+  </div>
+  <div id="event"><div class="name" id="evName"></div><div class="desc" id="evDesc"></div></div>
+  <div id="msg"><div class="big" id="msgBig"></div><div class="sub" id="msgSub"></div></div>
+  <div id="cross"></div>
+  <div id="aim"></div>
+  <div id="feed"></div>
+  <div id="tip"></div>
+  <div id="kit"><div id="kitW"></div><div id="kitA"><kbd>Q</kbd><span id="kitAName"></span><div class="cdTrack"><div id="kitCd"></div></div></div></div>
+</div>
+
+<div id="menu">
+  <div class="card">
+    <h1 id="mTitle">HEADPOP</h1>
+    <p class="tag" id="mTag">Eyeballs with legs pump air into each other until someone pops. Everyone against everyone.</p>
+    <div id="codeBig" hidden></div>
+    <div class="row" id="inviteRow" hidden>
+      <label for="invite">Or send your friends this link</label>
+      <input id="invite" type="text" readonly>
+      <button class="seg" id="copyBtn" type="button">Copy link</button>
+    </div>
+    <ol id="roster" hidden></ol>
+    <ul id="mRules">
+      <li>Every hit pumps air into a head. A full head pops. First to 7 pops wins.</li>
+      <li>A swollen head makes you floaty. Hold Shift to let the air out and fly.</li>
+      <li>The map transforms in the middle of the fight, and each world has its own rule. Fall off the deck and you are out.</li>
+    </ul>
+    <div class="row" id="nameRow">
+      <label for="nm">Your name</label>
+      <input id="nm" type="text" maxlength="12" placeholder="Eyeball" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="row" id="wRow" role="group" aria-label="Weapon">
+      <span class="rowlab">Weapon</span>
+      <div class="chips" id="wChips"></div>
+      <p class="desc" id="wDesc"></p>
+    </div>
+    <div class="row" id="aRow" role="group" aria-label="Ability">
+      <span class="rowlab">Ability</span>
+      <div class="chips" id="aChips"></div>
+      <p class="desc" id="aDesc"></p>
+    </div>
+    <div class="row" id="botRow" role="group" aria-label="Number of bots">
+      <span class="rowlab">Bots to fight</span>
+      <button class="seg" type="button" data-bots="1" aria-pressed="false">1 bot</button>
+      <button class="seg" type="button" data-bots="2" aria-pressed="true">2 bots</button>
+      <button class="seg" type="button" data-bots="3" aria-pressed="false">3 bots</button>
+    </div>
+    <div class="row" id="diffRow" role="group" aria-label="Bot mood">
+      <span class="rowlab">Bot mood</span>
+      <button class="seg" type="button" data-diff="sleepy" aria-pressed="false">Sleepy</button>
+      <button class="seg" type="button" data-diff="normal" aria-pressed="true">Normal</button>
+      <button class="seg" type="button" data-diff="rude" aria-pressed="false">Rude</button>
+    </div>
+    <div class="row" id="sensRow">
+      <label for="sens">Mouse speed</label>
+      <input id="sens" type="range" min="1" max="10" step="1" value="5">
+    </div>
+    <div class="btns">
+      <button id="go" type="button">Play against bots</button>
+      <button class="seg" id="leave" type="button" hidden>Leave</button>
+    </div>
+    <div class="row" id="friendRow">
+      <span class="rowlab">Or play online with friends</span>
+      <button class="seg" id="hostBtn" type="button">Host a duel</button>
+      <input id="code" type="text" maxlength="4" placeholder="CODE" aria-label="Duel code" autocomplete="off" spellcheck="false">
+      <button class="seg" id="joinBtn" type="button">Join</button>
+      <p id="netMsg" role="status"></p>
+    </div>
+    <p class="keys" id="keys">WASD move · mouse aim · click fire · Space jump · Q ability · Shift or right-click deflate and fly · M mute · Esc pause</p>
+  </div>
+</div>
+<div id="err"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const errBox = $('err');
+function fail(m){ errBox.style.display = 'block'; errBox.textContent += m + '\n'; }
+window.addEventListener('error', e => fail(e.message + ' @' + e.lineno));
+
+/* ================= WebGL setup ================= */
+const canvas = $('gl');
+const gl = canvas.getContext('webgl2', {antialias:true, alpha:false, powerPreference:'high-performance'});
+if(!gl) fail('This browser has no WebGL2, so the game cannot draw. Try a current Chrome, Edge or Firefox.');
+

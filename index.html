@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Headpop duel</title>
-<meta name="claude:search" content="Headpop duel is a strange first-person shooter played in the browser, everyone against everyone. You are an eyeball with legs, a top hat and a brass instrument, and you pump air into other players' heads until they pop. Before a round you pick one of five weapons and one of six abilities, and during the fight the arena suddenly transforms between a candy island, a desert, deep space, a frozen lake and a lava crater. Play against bots, or host an online free-for-all for up to six people with a four-letter code. Also findable as a weird arena FPS.">
+<meta name="claude:search" content="Headpop duel is a strange first-person shooter played in the browser, everyone against everyone. You are an eyeball with legs, a top hat and a brass instrument, and you pump air into other players' heads until they pop. Before a round you pick one of ten weapons and one of twelve abilities. The fight happens on a wooden deck in a tropical bay with islands, palms and boats around it, and in the middle of the fight the whole place transforms into a desert, deep space, a frozen lake or a lava crater. Play against bots, or host an online free-for-all for up to six people with a four-letter code. Also findable as a weird arena FPS.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -138,7 +138,7 @@ kbd{font-family:var(--body);font-weight:700;background:var(--milk);color:var(--p
     <ul id="mRules">
       <li>Every hit pumps air into a head. A full head pops. First to 7 pops wins.</li>
       <li>A swollen head makes you floaty. Hold Shift to let the air out and fly.</li>
-      <li>The map transforms in the middle of the fight, and each world has its own rule.</li>
+      <li>The map transforms in the middle of the fight, and each world has its own rule. Fall off the deck and you are out.</li>
     </ul>
     <div class="row" id="nameRow">
       <label for="nm">Your name</label>
@@ -250,14 +250,15 @@ vec3 floorTex(int th, vec3 base, vec3 W, float dist, out float glow){
   glow = 0.0;
   float far = smoothstep(16.0,46.0,dist);
   if(th==0){
-    vec2 q = W.xz/2.0; vec2 g = floor(q), f = fract(q);
-    float c = mod(g.x+g.y,2.0);
-    vec3 a = base, b = vec3(1.0,0.95,0.86);
-    vec3 tile = mix(a,b,c)*(0.96+0.08*hash(g));
-    float edge = min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
-    tile *= mix(mix(0.74,1.0,smoothstep(0.0,0.035,edge)), 0.97, far);
-    float dmd = abs(f.x-0.5)+abs(f.y-0.5);
-    return mix(tile, mix(b,a,c), (1.0-smoothstep(0.15,0.17,dmd))*(1.0-far)*0.9);
+    /* planks: staggered boards, grain, dark gaps, two nails at each joint */
+    float bw = 0.7, row = floor(W.z/bw), bx = (W.x + hash(vec2(row,3.0))*3.0)/3.0, board = floor(bx);
+    float fz = fract(W.z/bw), fx = fract(bx);
+    vec3 wood = base*(0.84+0.30*hash(vec2(board,row)));
+    wood *= 0.96+0.06*sin(W.x*9.0+hash(vec2(row,board))*20.0+sin(W.z*14.0)*0.6);
+    float gap = min(fz,1.0-fz)*bw, joint = min(fx,1.0-fx)*3.0;
+    wood *= mix(mix(0.5,1.0,min(smoothstep(0.0,0.03,gap), smoothstep(0.0,0.03,joint))), 0.95, far);
+    float nail = (1.0-smoothstep(0.02,0.035,length(vec2(joint-0.12, (abs(fz-0.5)-0.25)*bw))))*(1.0-far);
+    return mix(wood, vec3(0.24,0.2,0.2), nail*0.8);
   } else if(th==1){
     float r = sin(W.x*1.4 + sin(W.z*0.8)*1.6 + sin(W.z*0.23)*3.0)*0.5+0.5;
     vec3 c = mix(base*0.90, base*1.07, r);
@@ -279,6 +280,37 @@ vec3 floorTex(int th, vec3 base, vec3 W, float dist, out float glow){
   return base*(0.8+0.5*hash(g));
 }
 vec3 glowCol(int th){ return th==2 ? vec3(0.25,0.9,1.0) : vec3(1.0,0.45,0.1); }
+vec3 seaTex(int th, vec3 W, float dist, out float glow, out vec3 nrm, out float gloss){
+  glow = 0.0; nrm = vec3(0.0,1.0,0.0); gloss = 0.0;
+  vec2 p = W.xz; float t = uTime;
+  if(th==0){
+    float a1 = p.x*0.35 + t*0.9 + sin(p.y*0.2)*1.5, a2 = p.y*0.5 - t*1.1 + p.x*0.15, a3 = (p.x+p.y)*0.9 + t*1.7;
+    float hgt = sin(a1)*0.5 + sin(a2)*0.35 + sin(a3)*0.15;
+    float dx = cos(a1)*0.175 + cos(a2)*0.0525 + cos(a3)*0.135, dz = cos(a2)*0.175 + cos(a3)*0.135;
+    nrm = normalize(vec3(-dx*0.7, 1.0, -dz*0.7));
+    vec3 c = mix(vec3(0.30,0.88,0.82), vec3(0.06,0.40,0.68), smoothstep(22.0, 100.0, length(p)));
+    c += 0.05*hgt;
+    float foam = smoothstep(0.88,1.0, sin(p.x*0.8+sin(p.y*0.6+t*0.5)*2.0+t*0.4)*sin(p.y*0.7-t*0.3+sin(p.x*0.3)*1.5));
+    gloss = 1.0;
+    return mix(c, vec3(1.0), foam*0.4*(1.0-smoothstep(40.0,130.0,dist)));
+  } else if(th==1){
+    float d1 = sin(p.x*0.11+sin(p.y*0.07)*2.2)*0.5+0.5, d2 = sin(p.y*0.19+sin(p.x*0.05)*3.0)*0.5+0.5;
+    vec3 c = mix(vec3(0.80,0.62,0.38), vec3(0.98,0.84,0.58), d1*0.65+d2*0.35);
+    float rip = sin(p.x*2.2+sin(p.y*1.1)*1.4+sin(p.y*0.3)*3.0)*0.5+0.5;
+    return c*(0.94+0.08*rip*(1.0-smoothstep(20.0,70.0,dist)));
+  } else if(th==2){
+    return vec3(0.02,0.02,0.06);
+  } else if(th==3){
+    vec2 q = p/7.0 + vec2(sin(p.y*0.21)*0.3, sin(p.x*0.19)*0.3); vec2 g = floor(q), f = fract(q);
+    float edge = min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
+    gloss = 0.5;
+    return mix(vec3(0.10,0.30,0.52), vec3(0.84,0.93,0.99)*(0.93+0.1*hash(g)), smoothstep(0.03,0.07,edge));
+  }
+  vec2 q = p/6.0 + vec2(sin(p.y*0.3+t*0.15)*0.4, sin(p.x*0.27-t*0.12)*0.4); vec2 g = floor(q), f = fract(q);
+  float edge = min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
+  glow = (1.0-smoothstep(0.0,0.2,edge))*(0.8+0.2*sin(t*1.3+hash(g)*6.0)) + 0.22;
+  return vec3(0.20,0.10,0.10)*(0.8+0.4*hash(g));
+}
 float shadowAmt(){
   if(uShadowOn < 0.5) return 1.0;
   vec3 s = vShadow.xyz/vShadow.w*0.5+0.5;
@@ -298,12 +330,15 @@ void main(){
   int pat = int(vParam.x+0.5);
   float dist = length(uCam - vW);
   vec3 emit = vec3(0.0);
+  float gloss = 0.0;
   if(pat==1){
     if(n.y > 0.5){
       float ga, gb;
       vec3 ca = floorTex(uThA, uFloorA, vW, dist, ga), cb = floorTex(uThB, uFloorB, vW, dist, gb);
       col = mix(ca, cb, uThMix);
       emit = mix(glowCol(uThA)*ga, glowCol(uThB)*gb, uThMix);
+      float rr = length(vW.xz);
+      col = mix(col, col*0.45+vec3(0.55), (1.0-smoothstep(0.0,0.05,abs(rr-4.2)-0.1))*0.7*(1.0-smoothstep(30.0,60.0,dist)));
     } else col = vColor.rgb*(0.82+0.18*step(0.5,fract(vW.y*2.5)));
   } else if(pat==2){
     /* eyeball: sclera with veins, fibrous iris with a dark outer ring, soft pupil, two painted catchlights */
@@ -328,6 +363,11 @@ void main(){
     col = mix(col, col*0.82, step(0.5, fract(vW.y*1.1)));
   } else if(pat==5){
     col = mix(col, vec3(0.97,0.95,0.92), step(0.5, fract(vL.y*4.0+0.25)));
+  } else if(pat==7){
+    float ga, gb, sa, sb; vec3 na, nb;
+    vec3 ca = seaTex(uThA, vW, dist, ga, na, sa), cb = seaTex(uThB, vW, dist, gb, nb, sb);
+    col = mix(ca, cb, uThMix); emit = mix(glowCol(uThA)*ga, glowCol(uThB)*gb, uThMix);
+    n = normalize(mix(na, nb, uThMix)); gloss = mix(sa, sb, uThMix);
   }
   float ndl = dot(n,L);
   float sh = shadowAmt();
@@ -346,6 +386,7 @@ void main(){
     lit = mix(lit, col*env*1.25, 0.62);
   } else if(pat==6){ lit += pow(nh,40.0)*0.5*sh; }
   else if(pat==2){ lit += pow(nh,90.0)*0.7; }
+  else if(pat==7){ lit += (pow(nh,140.0)*1.2*sh + pow(1.0-ndv,4.0)*0.22)*gloss; }
   lit += pow(1.0-ndv,3.0)*0.14*(0.35+0.65*lightAmt);
   lit += emit;
   lit = mix(lit, vColor.rgb, clamp(vColor.a,0.0,1.0));
@@ -403,15 +444,13 @@ float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 vec3 skyTex(int th, vec3 d){
   float h = d.y, ah = abs(h), a = atan(d.z,d.x);
   if(th==0){
-    vec3 top = vec3(0.40,0.34,0.72), hor = vec3(1.0,0.80,0.74), bot = vec3(0.30,0.15,0.42);
-    vec3 c = h>0.0 ? mix(hor, top, pow(ah,0.55)) : mix(hor, bot, pow(ah,0.45));
-    float w = sin(a*6.0 + sin(h*9.0 + uTime*0.2)*2.0 + uTime*0.1);
-    c += 0.045*w*smoothstep(0.0,0.5,ah);
-    vec2 q = vec2(a/6.2831853*28.0 + uTime*0.04, h*9.0 - uTime*0.02);
-    vec2 id = floor(q); vec2 cell = fract(q)-0.5;
-    float rnd = hash(vec2(mod(id.x,28.0), id.y));
-    float dotm = smoothstep(0.30,0.26,length(cell)) * step(0.55,rnd) * smoothstep(0.08,0.2,ah) * smoothstep(0.95,0.7,ah);
-    return mix(c, h>0.0 ? vec3(1.0,0.96,0.9) : vec3(0.55,0.3,0.6), dotm*0.5);
+    vec3 top = vec3(0.16,0.46,0.92), hor = vec3(0.80,0.92,0.98), bot = vec3(0.16,0.55,0.72);
+    vec3 c = h>0.0 ? mix(hor, top, pow(ah,0.5)) : mix(hor, bot, pow(ah,0.5));
+    float sd = dot(d, normalize(vec3(0.4,0.8,0.3)));
+    c += vec3(1.0,0.96,0.80)*smoothstep(0.9965,0.998,sd) + vec3(1.0,0.9,0.6)*pow(max(sd,0.0),30.0)*0.35;
+    float cl = sin(a*3.0+uTime*0.01)*sin(a*7.0-uTime*0.013+2.0)*0.5+0.5;
+    float band = smoothstep(0.02,0.10,h)*smoothstep(0.34,0.12,h);
+    return mix(c, vec3(1.0), smoothstep(0.62,0.9,cl + 0.25*sin(h*40.0+a*5.0))*band*0.75);
   } else if(th==1){
     vec3 hor = vec3(0.96,0.80,0.56), top = vec3(0.36,0.60,0.86), bot = vec3(0.70,0.52,0.34);
     vec3 c = h>0.0 ? mix(hor, top, pow(ah,0.5)) : mix(hor, bot, pow(ah,0.4));
@@ -516,7 +555,7 @@ function push(b, x,y,z, sx,sy,sz, yaw,pitch, r,g,bl,em, pat,wob,p2,p3){
   b.n++;
 }
 
-const cubes = new Batch(1700), spheres = new Batch(700), cyls = new Batch(1100), domes = new Batch(60);
+const cubes = new Batch(3200), spheres = new Batch(1400), cyls = new Batch(2400), domes = new Batch(90);
 const MESH = {};
 const SHADOW = 2048;
 let mainProg, skyProg, shadowProg, outProg, skyVAO, shadowTex, shadowFBO;
@@ -616,7 +655,12 @@ const WEAPONS = [
   {id:'kazoo',   name:'Twin Kazoo',    desc:'Sprays tiny toots very fast. A bit wild.',         cd:0.10, speed:52,  r:0.13, head:0.055, body:0.04, kb:0.35, n:1, spread:0.035, life:2.0, splash:0},
   {id:'tuba',    name:'Tuba',          desc:'One huge slow blast that splashes everyone near.', cd:0.95, speed:23,  r:0.60, head:0.30,  body:0.26, kb:2.2,  n:1, spread:0,     life:4.0, splash:3.4, splashAmt:0.13},
   {id:'bagpipe', name:'Bagpipe',       desc:'Six pellets at once. Brutal up close, useless far.', cd:0.80, speed:40, r:0.15, head:0.075, body:0.06, kb:0.5,  n:6, spread:0.085, life:0.55, splash:0},
-  {id:'whistle', name:'Slide Whistle', desc:'A thin, very fast, very rude dart. Aim for the head.', cd:1.25, speed:120, r:0.10, head:0.42, body:0.25, kb:1.4, n:1, spread:0,   life:2.5, splash:0}
+  {id:'whistle', name:'Slide Whistle', desc:'A thin, very fast, very rude dart. Aim for the head.', cd:1.25, speed:120, r:0.10, head:0.42, body:0.25, kb:1.4, n:1, spread:0,   life:2.5, splash:0},
+  {id:'mortar',   name:'Boom Bugle',    desc:'Lobs a heavy toot in an arc. It bursts where it lands.', cd:0.90, speed:27, r:0.34, head:0.24, body:0.22, kb:1.6, n:1, spread:0, life:4.0, splash:4.2, splashAmt:0.20, grav:20},
+  {id:'accordion', name:'Accordion',    desc:'A steady stream of breath. Short range, never stops.',   cd:0.05, speed:30, r:0.20, head:0.026, body:0.022, kb:0.12, n:1, spread:0.07, life:0.30, splash:0},
+  {id:'cymbal',   name:'Cymbal',        desc:'A spinning disc that bounces off walls three times.',    cd:0.70, speed:36, r:0.30, head:0.20, body:0.17, kb:1.2, n:1, spread:0, life:3.5, splash:0, bounce:3, shape:'disc'},
+  {id:'triangle', name:'Ding Triangle', desc:'A slow chime that curves toward the nearest head.',      cd:0.85, speed:19, r:0.24, head:0.20, body:0.18, kb:0.9, n:1, spread:0, life:4.5, splash:0, home:2.6, shape:'tri'},
+  {id:'vuvu',     name:'Vuvuzela',      desc:'Three sharp toots in a row.',                            cd:0.62, speed:62, r:0.15, head:0.11, body:0.085, kb:0.6, n:1, spread:0.012, life:2.4, splash:0, burst:3}
 ];
 const ABIL = [
   {id:'blink',  name:'Blink',      cd:6,  desc:'Teleport a short way in the direction you look.'},
@@ -624,7 +668,13 @@ const ABIL = [
   {id:'slam',   name:'Slam',       cd:9,  desc:'Leap up, crash down, and blow everyone nearby away. Press again in the air to dive.'},
   {id:'burp',   name:'Big Burp',   cd:10, desc:'Spit all the air in your head at whoever is in front of you.'},
   {id:'hook',   name:'Nerve Hook', cd:7,  desc:'Fire your optic nerve at a wall and reel yourself in.'},
-  {id:'shrink', name:'Shrink',     cd:12, desc:'Tiny head, faster legs, hard to hit for 5 seconds.'}
+  {id:'shrink', name:'Shrink',     cd:12, desc:'Tiny head, faster legs, hard to hit for 5 seconds.'},
+  {id:'vortex', name:'Whirlpool',  cd:13, desc:'Throw a whirlpool where you look. It drags everyone else toward it for 3 seconds.'},
+  {id:'freeze', name:'Freeze Honk', cd:12, desc:'Freeze everyone in front of you solid for a moment.'},
+  {id:'mine',   name:'Whoopee Mine', cd:8, desc:'Drop a cushion at your feet. Whoever steps on it gets a faceful of air and flies up.'},
+  {id:'swap',   name:'Swap',       cd:10, desc:'Trade places with the player you are looking at.'},
+  {id:'rewind', name:'Rewind',     cd:12, desc:'Jump back to where you stood 3 seconds ago, with the smaller head you had then.'},
+  {id:'pin',    name:'Pin',        cd:9,  desc:'Prick your own head and lose almost half the air in it at once.'}
 ];
 const DIFFS = {
   sleepy:{cdMul:2.6, err:0.13,  turn:2.2, react:0.65, lead:0.35, dashAt:0.78, speed:6.0},
@@ -644,6 +694,12 @@ const THEMES = [
   {id:'lava',   name:'LAVA CRATER', rule:'The island shrinks. Mind the edge.', grav:1, fric:1, half:15, fog:[0.42,0.14,0.12], fogD:0.014, lit:[1.12,0.88,0.72], shade:[0.46,0.24,0.26], floor:[0.18,0.13,0.15], side:[0.14,0.09,0.10],
     pal:[[0.30,0.22,0.24],[0.42,0.26,0.24],[0.24,0.18,0.20],[0.50,0.28,0.22],[0.36,0.22,0.22],[0.28,0.20,0.20]]}
 ];
+/* the home world is a wooden deck on stilts in a tropical bay */
+Object.assign(THEMES[0], {id:'island', name:'PARADISE BAY', rule:'Home sweet home. Do not fall in the sea.', fog:[0.80,0.92,0.98], fogD:0.006, lit:[1.08,1.04,0.98], shade:[0.52,0.60,0.86],
+  floor:[0.80,0.60,0.38], side:[0.50,0.34,0.22], pal:[[0.25,0.75,0.72],[1.0,0.52,0.44],[1.0,0.82,0.36],[0.96,0.94,0.88],[0.72,0.50,0.30],[0.45,0.70,0.95]]});
+THEMES[1].fogD = 0.02;
+/* where the sea (or sand, ice, lava) lies in each world, and how deep you sink before you are out */
+const SEA = [-2.3,-2.3,-70,-2.3,-2.3], KILLY = [-3.8,-3.8,-30,-3.8,-3.8];
 /* block layouts, one per world: [centre x, centre z, size x, size z, height, bottom y, colour slot]. Blocks slide between layouts. */
 const LAYOUTS = [
   [[0,0,3,3,6,0,0],[-11,-9,5,5,1,0,1],[11,9,5,5,1,0,1],[-12.5,-10.5,2,2,1.1,1,2],[12.5,10.5,2,2,1.1,1,2],[8,-6,7,1,2.6,0,3],[-8,6,7,1,2.6,0,3],
@@ -661,11 +717,11 @@ const NBOX = 14, WIN = 7, BOT_NAMES = ['Gary','Mona','Blinky'];
 
 /* ================= state ================= */
 const net = {on:false, role:null, tr:null, up:false, code:'', sess:0, sendT:0, hb:0, mn:0, ph:0, kl:{},
-  shLog:[], htLog:[], fxLog:[], shId:0, htId:0, fxId:0, thSeq:0, seenTh:-1, seenWarn:0, rem:new Map(), slot:0};
+  shLog:[], htLog:[], fxLog:[], shId:0, htId:0, fxId:0, thSeq:0, seenTh:-1, seenWarn:0, rem:new Map(), slot:0, tripped:{}};
 let state = 'menu', started = false, running = false, inputOn = false;
 let time = 0, gtime = 0, cd = 0, winner = null, floorHalf = 22, qHeld = false;
 let diffName = 'normal', diff = DIFFS.normal, sensV = 5, muted = false, botCount = 2;
-let shots = [], parts = [], feedLines = [];
+let shots = [], parts = [], feedLines = [], zones = [], zonesAll = [];
 let shake = 0, hurt = 0, hitMark = 0, fovPunch = 0, flash = 0, msgT = 0, bannerT = 0;
 const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const boxes = []; for(let i=0;i<NBOX;i++) boxes.push({ci:0});
@@ -683,6 +739,7 @@ function makeEnt(kind, id, name, look){
   return {kind, id, name, look, x:0,y:0,z:0, vx:0,vy:0,vz:0, yaw:0,pitch:0, hw:0.35, h:1.6, onGround:false, hitWall:false,
     infl:0, kills:0, dead:false, respawnT:0, spawnT:0, cool:0, lastHit:-99, lastBy:null, lastByT:-99, dashing:false,
     walk:0, moveAmt:0, squash:0, recoil:0, airS:0, weapon:0, abil:0, abilCd:0, shieldT:0, shrinkT:0, slam:0, hook:null,
+    freezeT:0, hist:[], histT:0, burstN:0, burstT:0, shotN:0,
     strafe:1, strafeT:0, seeT:0, errT:0, ex:0, ey:0, dashT:0, dashDir:[0,1,0], target:null, retT:0, diff:null};
 }
 const myId = 'p' + (Math.random().toString(36).slice(2,7) + '00000').slice(0,5);
@@ -771,7 +828,7 @@ function spawnPos(i){
 function placeAt(e, i){
   const p = spawnPos(i);
   Object.assign(e, {x:p[0], y:p[1], z:p[2], vx:0,vy:0,vz:0, yaw:Math.atan2(-p[0],-p[2]), pitch:0, infl:0, dead:false, cool:0.3,
-    dashT:0, lastHit:-99, lastBy:null, lastByT:-99, hook:null, slam:0, shieldT:0, shrinkT:0, onGround:false, dashing:false});
+    dashT:0, lastHit:-99, lastBy:null, lastByT:-99, hook:null, slam:0, shieldT:0, shrinkT:0, onGround:false, dashing:false, freezeT:0, burstN:0, hist:[]});
 }
 function respawn(e){
   let best = 0, bd = -1;
@@ -830,8 +887,10 @@ function anim(e, dt){
 /* runs for every body this computer is in charge of: you, and the bots in a solo game */
 function physics(e, dt){
   e.cool -= dt; e.abilCd = Math.max(0, e.abilCd - dt); e.shieldT = Math.max(0, e.shieldT - dt);
-  e.shrinkT = Math.max(0, e.shrinkT - dt); e.spawnT = Math.max(0, e.spawnT - dt);
+  e.shrinkT = Math.max(0, e.shrinkT - dt); e.spawnT = Math.max(0, e.spawnT - dt); e.freezeT = Math.max(0, e.freezeT - dt);
   if(e.dead){ e.recoil = 0; e.respawnT -= dt; if(e.respawnT <= 0 && state === 'play') respawn(e); return; }
+  if(e.burstN > 0){ e.burstT -= dt; if(e.burstT <= 0){ e.burstN--; e.burstT = 0.075; if(state === 'play' && e.freezeT <= 0) emitShot(e); } }
+  e.histT -= dt; if(e.histT <= 0){ e.histT = 0.2; e.hist.push([e.x,e.y,e.z,e.infl]); if(e.hist.length > 16) e.hist.shift(); }
   if(e.hook){
     const h = headC(e), dx = e.hook.x-h.x, dy = e.hook.y-h.y, dz = e.hook.z-h.z, d = Math.hypot(dx,dy,dz) || 1;
     e.hook.t -= dt;
@@ -844,7 +903,7 @@ function physics(e, dt){
   if(th.t < 1) unstick(e);
   if(gtime - e.lastHit > 2.5) e.infl = Math.max(0, e.infl - 0.05*dt);
   anim(e, dt);
-  if(e.y < -30){ if(state === 'play') popEnt(e, true); else { respawn(e); e.spawnT = 0; } }
+  if(e.y < KILLY[th.t > 0.5 ? th.b : th.a]){ if(state === 'play') popEnt(e, true); else { respawn(e); e.spawnT = 0; } }
 }
 
 /* ---------- you ---------- */
@@ -855,15 +914,15 @@ function updatePlayer(dt, dtReal){
   if(K.ArrowLeft) P.yaw += look; if(K.ArrowRight) P.yaw -= look;
   if(K.ArrowUp) P.pitch += look*0.7; if(K.ArrowDown) P.pitch -= look*0.7;
   P.pitch = clamp(P.pitch, -1.5, 1.5);
-  const f = (K.KeyW?1:0)-(K.KeyS?1:0), s = (K.KeyD?1:0)-(K.KeyA?1:0);
+  const frozen = P.freezeT > 0, f = frozen ? 0 : (K.KeyW?1:0)-(K.KeyS?1:0), s = frozen ? 0 : (K.KeyD?1:0)-(K.KeyA?1:0);
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
   let wx = sy*f - cy*s, wz = cy*f + sy*s; const l = Math.hypot(wx,wz); if(l > 0){ wx /= l; wz /= l; }
   P.strafeIn = s;
-  const act = state === 'play';
+  const act = state === 'play' && !frozen;
   P.dashing = false;
   if(act && (K.ShiftLeft || K.ShiftRight || mouse.r) && P.infl > 0.02){ const d = aimDir(P); applyDash(P, d[0],d[1],d[2], dt); }
   steer(P, wx, wz, P.shrinkT > 0 ? 11 : 8.5, dt);
-  if(K.Space && P.onGround) P.vy = 7.6;
+  if(K.Space && P.onGround && !frozen) P.vy = 7.6;
   if(act && mouse.l && P.cool <= 0) fire(P);
   if(act && K.KeyQ && !qHeld) useAbility(P);
   qHeld = !!K.KeyQ;
@@ -881,14 +940,15 @@ function updateBot(B, dt){
   B.retT -= dt; if(B.retT <= 0 || !B.target || B.target.dead){ B.target = pickTarget(B); B.retT = 1.5; }
   const P = B.target;
   B.dashing = false;
-  if(!P){ steer(B, 0, 0, 0, dt); return; }
+  if(!P || B.freezeT > 0){ steer(B, 0, 0, 0, dt); return; }
   const bh = headC(B), ph = headC(P);
   let dx = P.x-B.x, dz = P.z-B.z; const dist = Math.hypot(dx,dz)||1; dx /= dist; dz /= dist;
   const los = !segBlocked(bh.x,bh.y,bh.z, ph.x,ph.y,ph.z);
   B.seeT = los ? B.seeT+dt : 0;
   B.strafeT -= dt;
   if(B.strafeT <= 0){ B.strafe = Math.random() < 0.5 ? -1 : 1; if(Math.random() < 0.12) B.strafe = 0; B.strafeT = 0.6+Math.random()*1.5; }
-  const near = W.id === 'bagpipe' ? 3 : W.id === 'whistle' ? 13 : 8, farD = W.id === 'bagpipe' ? 6 : W.id === 'whistle' ? 22 : 15;
+  const close = W.id === 'bagpipe' || W.id === 'accordion';
+  const near = close ? 2.5 : W.id === 'whistle' ? 13 : 8, farD = close ? 5.5 : W.id === 'whistle' ? 22 : 15;
   let fwd = dist > farD ? 1 : dist < near ? -0.9 : 0.15; if(!los) fwd = 1;
   const sk = los ? 1 : 0.7;
   let wx = dx*fwd - dz*B.strafe*sk, wz = dz*fwd + dx*B.strafe*sk;
@@ -917,6 +977,7 @@ function updateBot(B, dt){
   if(B.errT <= 0){ B.ex = (Math.random()*2-1)*D.err; B.ey = (Math.random()*2-1)*D.err*0.6; B.errT = 0.2+Math.random()*0.4; }
   const ax = tx-bh.x, ay = ty-bh.y, az = tz-bh.z;
   let wantYaw = Math.atan2(ax,az)+B.ex, wantPitch = Math.atan2(ay, Math.hypot(ax,az))+B.ey;
+  if(W.grav) wantPitch += 0.5*Math.asin(clamp(W.grav*d3/(W.speed*W.speed), 0, 1));   /* aim a lobbed shot upward */
   if(!los){ wantPitch = 0; if(wl > 0.1) wantYaw = Math.atan2(wx,wz); }
   const step = D.turn*dt, dyaw = wrap(wantYaw-B.yaw);
   B.yaw += clamp(dyaw, -step, step); B.pitch += clamp(wantPitch-B.pitch, -step, step);
@@ -926,7 +987,9 @@ function updateBot(B, dt){
   if(act && B.abilCd <= 0 && Math.random() < 2.5*dt){
     const id = ABIL[B.abil].id;
     if((id === 'bubble' && B.infl > 0.5) || (id === 'slam' && dist < 6 && B.onGround) || (id === 'blink' && B.infl > 0.45 && !outside)
-      || (id === 'burp' && B.infl > 0.45 && dist < 8 && los) || (id === 'shrink' && los && B.infl > 0.25)) useAbility(B);
+      || (id === 'burp' && B.infl > 0.45 && dist < 8 && los) || (id === 'shrink' && los && B.infl > 0.25)
+      || (id === 'pin' && B.infl > 0.5) || (id === 'rewind' && B.infl > 0.6) || (id === 'freeze' && dist < 8 && los)
+      || (id === 'vortex' && los && dist < 14) || (id === 'mine' && dist < 12) || (id === 'swap' && los && dist > 9 && Math.abs(dyaw) < 0.1)) useAbility(B);
   }
 }
 
@@ -936,26 +999,32 @@ function spawnShots(owner, o, d, wi, seed){
   for(let i=0;i<W.n;i++){
     let dx = d[0], dy = d[1], dz = d[2];
     if(W.spread){ dx += (rnd()*2-1)*W.spread; dy += (rnd()*2-1)*W.spread; dz += (rnd()*2-1)*W.spread; const l = Math.hypot(dx,dy,dz); dx /= l; dy /= l; dz /= l; }
-    shots.push({x:o[0],y:o[1],z:o[2], px:o[0],py:o[1],pz:o[2], vx:dx*W.speed, vy:dy*W.speed, vz:dz*W.speed, r:W.r, life:W.life, owner, w:wi});
+    shots.push({x:o[0],y:o[1],z:o[2], px:o[0],py:o[1],pz:o[2], vx:dx*W.speed, vy:dy*W.speed, vz:dz*W.speed, r:W.r, life:W.life, owner, w:wi, bn:0});
   }
 }
-function fire(e){
+function emitShot(e){
   const wi = e.weapon, W = WEAPONS[wi], h = headC(e), f = aimDir(e);
   let o, d;
   if(e === player){
     const r = [-Math.cos(e.yaw), 0, Math.sin(e.yaw)];
     o = [h.x+f[0]*0.5+r[0]*0.2, h.y+f[1]*0.5-0.16, h.z+f[2]*0.5+r[2]*0.2];
     const tx = h.x+f[0]*30-o[0], ty = h.y+f[1]*30-o[1], tz = h.z+f[2]*30-o[2], l = Math.hypot(tx,ty,tz);
-    d = [tx/l, ty/l, tz/l]; e.cool = W.cd; fovPunch = Math.min(1.6, 0.3+W.kb*0.5);
-  } else { o = [h.x+f[0]*(h.R+0.3), h.y+f[1]*(h.R+0.3)-0.25, h.z+f[2]*(h.R+0.3)]; d = f; e.cool = W.cd*e.diff.cdMul*(0.85+Math.random()*0.4); }
+    d = [tx/l, ty/l, tz/l]; fovPunch = Math.min(1.6, 0.3+W.kb*0.5);
+  } else { o = [h.x+f[0]*(h.R+0.3), h.y+f[1]*(h.R+0.3)-0.25, h.z+f[2]*(h.R+0.3)]; d = f; }
   e.recoil = 1;
   const seed = (Math.random()*1e9)|0;
   spawnShots(e, o, d, wi, seed);
   if(net.on && e === player){
     net.shId++; net.shLog.push([net.shId, r2(o[0]),r2(o[1]),r2(o[2]), r3(d[0]),r3(d[1]),r3(d[2]), wi, seed]);
-    if(net.shLog.length > 6) net.shLog.shift();
+    if(net.shLog.length > 8) net.shLog.shift();
   }
-  sfx.shot(e, wi);
+  e.shotN++; if(W.id !== 'accordion' || e.shotN % 3 === 0) sfx.shot(e, wi);
+}
+function fire(e){
+  const W = WEAPONS[e.weapon];
+  e.cool = e === player ? W.cd : W.cd*e.diff.cdMul*(0.85+Math.random()*0.4);
+  if(W.burst){ e.burstN = W.burst-1; e.burstT = 0.075; }
+  emitShot(e);
 }
 function shotHits(s, t){
   if(t.dead) return 0;
@@ -980,13 +1049,30 @@ function updateShots(dt){
   for(let i = shots.length-1; i >= 0; i--){
     const s = shots[i], W = WEAPONS[s.w], own = s.owner; let dead = false;
     s.life -= dt; if(s.life <= 0) dead = true;
+    if(W.home && !dead){
+      /* curve toward the nearest head that is not the owner's */
+      let best = null, bd = 30;
+      for(const t of ents){ if(t === own || t.dead) continue; const h = headC(t), d = Math.hypot(h.x-s.x, h.y-s.y, h.z-s.z); if(d < bd){ bd = d; best = h; } }
+      if(best && bd > 0.01){
+        const v0 = Math.hypot(s.vx,s.vy,s.vz) || 1, k = Math.min(1, W.home*dt);
+        const nx = s.vx/v0+((best.x-s.x)/bd-s.vx/v0)*k, ny = s.vy/v0+((best.y-s.y)/bd-s.vy/v0)*k, nz = s.vz/v0+((best.z-s.z)/bd-s.vz/v0)*k, nl = Math.hypot(nx,ny,nz) || 1;
+        s.vx = nx/nl*v0; s.vy = ny/nl*v0; s.vz = nz/nl*v0;
+      }
+    }
     const sp = Math.hypot(s.vx,s.vy,s.vz), N = Math.max(2, Math.ceil(sp*dt/0.3)), sd = dt/N;
     for(let k = 0; k < N && !dead; k++){
       s.px = s.x; s.py = s.y; s.pz = s.z;
+      if(W.grav) s.vy -= W.grav*sd;
       s.x += s.vx*sd; s.y += s.vy*sd; s.z += s.vz*sd;
-      let wall = false;
-      for(const b of boxes) if(s.x > b.x0-m && s.x < b.x1+m && s.y > b.y0-m && s.y < b.y1+m && s.z > b.z0-m && s.z < b.z1+m){ wall = true; break; }
-      if(wall){
+      let hb = null;
+      for(const b of boxes) if(s.x > b.x0-m && s.x < b.x1+m && s.y > b.y0-m && s.y < b.y1+m && s.z > b.z0-m && s.z < b.z1+m){ hb = b; break; }
+      if(hb){
+        if(W.bounce && s.bn < W.bounce){
+          if(s.px <= hb.x0-m || s.px >= hb.x1+m) s.vx = -s.vx; else if(s.py <= hb.y0-m || s.py >= hb.y1+m) s.vy = -s.vy; else s.vz = -s.vz;
+          s.x = s.px; s.y = s.py; s.z = s.pz; s.bn++;
+          sfx.blip(300, 380, clamp(1 - Math.hypot(s.x-player.x, s.z-player.z)/40, 0.1, 0.5));
+          continue;
+        }
         dead = true; s.x = s.px; s.y = s.py; s.z = s.pz;
         if(W.splash) splashAt(s, own, null); else spawnP(s.x,s.y,s.z, 4, 3, [1,0.97,0.92], 0.11, 0.35, 2);
         break;
@@ -1004,26 +1090,39 @@ function updateShots(dt){
     if(dead) shots.splice(i, 1);
   }
 }
-/* att hits t. If t is another human, they are told and their own computer applies it. */
-function dealHit(att, t, amt, dx, dz, kbMul){
+/* att hits t. If t is another human, they are told and their own computer applies it.
+   eff: 0 nothing extra, 1 freeze, 2 swap (ex,ey,ez is where t must go). */
+function dealHit(att, t, amt, dx, dz, kbMul, eff, ex, ey, ez){
   if(state !== 'play' || t.dead) return;
   if(t.kind === 'remote'){
     if(att !== player) return;
-    net.htId++; net.htLog.push([net.htId, t.id, r3(amt), r3(dx/(Math.hypot(dx,dz)||1)), r3(dz/(Math.hypot(dx,dz)||1)), r2(kbMul)]);
+    const l = Math.hypot(dx,dz) || 1;
+    net.htId++; net.htLog.push([net.htId, t.id, r3(amt), r3(dx/l), r3(dz/l), r2(kbMul), eff|0, r2(ex||0), r2(ey||0), r2(ez||0)]);
     if(net.htLog.length > 10) net.htLog.shift();
     const h = headC(t);
     t.squash = 1; hitMark = 1; sfx.hit(t); spawnP(h.x,h.y,h.z, 8, 5, C.mint, 0.14, 0.5, 4);
     return;
   }
-  if(applyHit(t, att, amt, dx, dz, kbMul) && att === player) hitMark = 1;
+  if(applyHit(t, att, amt, dx, dz, kbMul, eff, ex, ey, ez) && att === player) hitMark = 1;
 }
-function applyHit(t, att, amt, dx, dz, kbMul){
+function applyHit(t, att, amt, dx, dz, kbMul, eff, ex, ey, ez){
   if(t.dead || t.spawnT > 0) return false;
   const h = headC(t);
   if(t.shieldT > 0){ fxAt('ding', h.x, h.y, h.z, t); return false; }
-  t.infl += amt; t.lastHit = gtime; t.squash = 1;
   if(att && att !== t){ t.lastBy = att.id; t.lastByT = gtime; }
-  const l = Math.hypot(dx,dz)||1, kb = (2.5 + 9*Math.min(1,t.infl))*kbMul;
+  if(eff === 2){
+    fxAt('blink', t.x, t.y+1, t.z, t);
+    t.x = clamp(num(ex,t.x),-30,30); t.y = clamp(num(ey,t.y),-2,60)+0.05; t.z = clamp(num(ez,t.z),-30,30);
+    t.vx = t.vy = t.vz = 0; t.hook = null; unstick(t);
+    if(t === player){ flash = Math.max(flash, 0.5); showMsg('SWAPPED', (att ? att.name : 'Someone') + ' traded places with you.', 1.4); }
+    return true;
+  }
+  if(eff === 1){
+    t.freezeT = 1.6; t.hook = null; t.dashing = false; fxAt('freeze', h.x, h.y, h.z, t);
+    if(t === player) showMsg('FROZEN', 'Hold still. You have no choice.', 1.4);
+  }
+  t.infl += amt; t.lastHit = gtime; t.squash = 1;
+  const l = Math.hypot(dx,dz) || 1, kb = (2.5 + 9*Math.min(1,t.infl))*kbMul;
   t.vx += dx/l*kb; t.vz += dz/l*kb; t.vy += (1.5 + 3*Math.min(1,t.infl))*Math.min(1.5,kbMul);
   spawnP(h.x,h.y,h.z, 8, 5, t === player ? C.pink : C.mint, 0.14, 0.5, 4);
   sfx.hit(t);
@@ -1036,7 +1135,8 @@ function popEnt(t, fell){
   const kid = (gtime - t.lastByT < 6 && t.lastBy && t.lastBy !== t.id) ? t.lastBy : null, killer = kid ? entById(kid) : null;
   const h = headC(t);
   t.dead = true; t.respawnT = 2.6; t.dashing = false; t.hook = null; t.shieldT = 0; t.shrinkT = 0; t.slam = 0;
-  fxAt(fell ? 'fall' : 'pop', h.x, h.y, h.z, t);
+  const sea = SEA[th.t > 0.5 ? th.b : th.a];
+  if(fell && sea > -10) fxAt('splash', t.x, sea+0.2, t.z, t); else fxAt(fell ? 'fall' : 'pop', h.x, h.y, h.z, t);
   if(net.on){ if(t === player){ const k = kid || 'none'; net.kl[k] = (net.kl[k]||0)+1; } }
   else if(killer) killer.kills++;
   announce(killer, t, fell);
@@ -1044,8 +1144,8 @@ function popEnt(t, fell){
 }
 function announce(killer, victim, fell){
   const kn = killer ? (killer === player ? 'You' : killer.name) : null, vn = victim === player ? 'you' : victim.name;
-  feed(kn ? kn + ' popped ' + vn : (victim === player ? 'You' : victim.name) + (fell ? ' fell into the sky' : ' popped'));
-  if(victim === player){ shake = 1; showMsg(fell ? 'WHOOPS' : 'POP.', killer ? killer.name + ' got you. Back in a moment.' : 'You fell into the sky.', 2.2); }
+  feed(kn ? kn + ' popped ' + vn : (victim === player ? 'You' : victim.name) + (fell ? ' fell off the map' : ' popped'));
+  if(victim === player){ shake = 1; showMsg(fell ? 'WHOOPS' : 'POP.', killer ? killer.name + ' got you. Back in a moment.' : 'You fell off the map.', 2.2); }
   else if(killer === player) showMsg('POP!', victim.name + ' is now mostly confetti.', 1.4);
 }
 
@@ -1088,6 +1188,43 @@ function useAbility(e){
     fxAt('hook', e.hook.x, e.hook.y, e.hook.z, e);
   } else if(A.id === 'shrink'){
     e.shrinkT = 5; fxAt('shrink', h.x, h.y, h.z, e);
+  } else if(A.id === 'vortex'){
+    const t = rayBoxes(h.x,h.y,h.z, d[0],d[1],d[2], 14), r = t === null ? 14 : Math.max(1, t-0.6);
+    zones.push({type:'vortex', x:h.x+d[0]*r, y:h.y+d[1]*r, z:h.z+d[2]*r, t:3.2, owner:e});
+    fxAt('vortex', h.x+d[0]*r, h.y+d[1]*r, h.z+d[2]*r, e);
+  } else if(A.id === 'freeze'){
+    for(const t of ents){
+      if(t === e || t.dead) continue;
+      const q = headC(t), vx = q.x-h.x, vy = q.y-h.y, vz = q.z-h.z, dist = Math.hypot(vx,vy,vz)||1;
+      if(dist < 10 && (vx*d[0]+vy*d[1]+vz*d[2])/dist > 0.7 && !segBlocked(h.x,h.y,h.z, q.x,q.y,q.z)) dealHit(e, t, 0.03, d[0], d[2], 0.3, 1);
+    }
+    for(let i=0;i<20;i++) spawnP(h.x+d[0]*0.8, h.y+d[1]*0.8, h.z+d[2]*0.8, 1, 4, [0.75,0.92,1.0], 0.16, 0.5, 0, d[0]*16, d[1]*16, d[2]*16);
+    fxAt('freeze', h.x+d[0], h.y+d[1], h.z+d[2], e);
+  } else if(A.id === 'mine'){
+    const mine = zones.filter(z => z.owner === e && z.type === 'mine');
+    if(mine.length >= 2) zones.splice(zones.indexOf(mine[0]), 1);
+    zones.push({type:'mine', x:e.x, y:e.y+0.08, z:e.z, t:25, owner:e}); fxAt('pin', e.x, e.y+0.3, e.z, e);
+  } else if(A.id === 'swap'){
+    let best = null, bd = 0.985;
+    for(const t of ents){
+      if(t === e || t.dead) continue;
+      const q = headC(t), vx = q.x-h.x, vy = q.y-h.y, vz = q.z-h.z, dist = Math.hypot(vx,vy,vz)||1, dot = (vx*d[0]+vy*d[1]+vz*d[2])/dist;
+      if(dist < 35 && dot > bd && !segBlocked(h.x,h.y,h.z, q.x,q.y,q.z)){ bd = dot; best = t; }
+    }
+    if(!best){ e.abilCd = 1.2; fxAt('ding', h.x+d[0]*2, h.y+d[1]*2, h.z+d[2]*2, e); return; }
+    const ox = e.x, oy = e.y, oz = e.z, tx = best.x, ty = best.y, tz = best.z;
+    dealHit(e, best, 0, 0, 1, 0, 2, ox, oy, oz);
+    e.x = tx; e.y = ty+0.05; e.z = tz; e.vx = e.vy = e.vz = 0; e.hook = null; unstick(e);
+    fxAt('blink', ox, oy+1, oz, e); fxAt('blink', tx, ty+1, tz, e);
+    if(e === player) flash = Math.max(flash, 0.4);
+  } else if(A.id === 'rewind'){
+    const p = e.hist[0]; if(!p){ e.abilCd = 1; return; }
+    fxAt('blink', e.x, e.y+1, e.z, e);
+    e.x = p[0]; e.y = p[1]+0.05; e.z = p[2]; e.infl = Math.min(e.infl, p[3]); e.vx = e.vy = e.vz = 0; e.hook = null; e.hist = []; unstick(e);
+    fxAt('blink', e.x, e.y+1, e.z, e);
+    if(e === player) flash = Math.max(flash, 0.4);
+  } else if(A.id === 'pin'){
+    e.infl = Math.max(0, e.infl - 0.45); fxAt('pin', h.x, h.y, h.z, e);
   }
 }
 function doSlam(e){
@@ -1106,7 +1243,7 @@ function fxAt(type, x, y, z, e){
     if(net.fxLog.length > 6) net.fxLog.shift();
   }
 }
-const FX_TYPES = {pop:1, fall:1, blink:1, bubble:1, slam:1, burp:1, hook:1, shrink:1, spawn:1, ding:1, boom:1};
+const FX_TYPES = {pop:1, fall:1, blink:1, bubble:1, slam:1, burp:1, hook:1, shrink:1, spawn:1, ding:1, boom:1, splash:1, freeze:1, trip:1, vortex:1, pin:1};
 function playFx(type, x, y, z){
   const v = clamp(1 - Math.hypot(x-player.x, z-player.z)/50, 0.25, 1);
   if(type === 'pop'){
@@ -1123,9 +1260,43 @@ function playFx(type, x, y, z){
   else if(type === 'shrink'){ spawnP(x,y,z, 10, 3, C.mint, 0.12, 0.5, -1); sfx.blip(392, 784, v); }
   else if(type === 'spawn'){ spawnP(x,y,z, 12, 3, WH, 0.12, 0.6, -2); }
   else if(type === 'ding'){ spawnP(x,y,z, 6, 4, C.sky, 0.1, 0.35, 0); sfx.blip(880, 700, v*0.6); }
+  else if(type === 'splash'){
+    for(let i=0;i<26;i++){ const a = i/26*Math.PI*2; spawnP(x,y,z, 1, 1, [0.85,0.96,1.0], 0.2, 0.8, 9, Math.cos(a)*3.5, 6+Math.random()*4, Math.sin(a)*3.5); }
+    sfx.splash(v);
+  } else if(type === 'freeze'){ spawnP(x,y,z, 12, 3, [0.75,0.92,1.0], 0.15, 0.6, 0); sfx.blip(700, 350, v); }
+  else if(type === 'trip'){
+    /* a whoopee mine went off here: it is gone now, whoever owned it */
+    zones = zones.filter(m => !(m.type === 'mine' && Math.hypot(m.x-x, m.z-z) < 2));
+    spawnP(x,y,z, 16, 5, [1.0,0.6,0.75], 0.18, 0.6, 3); sfx.whoopee(v);
+  } else if(type === 'vortex'){ spawnP(x,y,z, 14, 5, [0.55,0.4,0.9], 0.16, 0.6, 0); sfx.blip(180, 90, v); }
+  else if(type === 'pin'){ spawnP(x,y,z, 8, 3, WH, 0.1, 0.4, 0); sfx.blip(600, 300, v*0.7); }
   else if(type === 'boom'){
     for(let i=0;i<18;i++){ const a = i/18*Math.PI*2; spawnP(x,y,z, 1, 1, WH, 0.2, 0.45, 0, Math.cos(a)*9, (Math.random()-0.3)*5, Math.sin(a)*9); }
     sfx.boom(v*0.7);
+  }
+}
+
+/* ---------- zones: whirlpools that drag, and whoopee mines that wait ---------- */
+function updateZones(dt){
+  for(let i = zones.length-1; i >= 0; i--){ const z = zones[i]; z.t -= dt; if(z.t <= 0) zones.splice(i, 1); }
+  zonesAll = zones.slice();
+  for(const e of ents) if(e.kind === 'remote' && e.zn && !e.dead) for(const z of e.zn) if(!z.gone) zonesAll.push(z);
+  if(state !== 'play') return;
+  for(const z of zonesAll){
+    if(z.type === 'vortex' && Math.random() < dt*50){ const a = Math.random()*6.28, r = 3+Math.random()*4; spawnP(z.x+Math.cos(a)*r, z.y+(Math.random()-0.5)*2, z.z+Math.sin(a)*r, 1, 0.3, [0.55,0.4,0.9], 0.13, 0.5, 0, -Math.cos(a)*7, 0, -Math.sin(a)*7); }
+    for(const e of ents){
+      if(e.kind === 'remote' || e === z.owner || e.dead || e.spawnT > 0 || z.gone) continue;
+      const dx = z.x-e.x, dy = z.y-(e.y+0.8), dz = z.z-e.z, d = Math.hypot(dx,dy,dz) || 1;
+      if(z.type === 'vortex'){
+        if(d < 9 && e.shieldT <= 0){ const a = (10 + 26*(1-d/9))*dt; e.vx += dx/d*a; e.vy += dy/d*a*0.6; e.vz += dz/d*a; e.lastBy = z.owner.id; e.lastByT = gtime; }
+      } else if(Math.hypot(dx,dz) < 1.3 && Math.abs(dy) < 1.6){
+        z.gone = true;
+        if(z.owner.kind === 'remote') net.tripped[z.owner.id + ':' + Math.round(z.x) + ':' + Math.round(z.z)] = 1;
+        fxAt('trip', z.x, z.y, z.z, e);
+        const a = Math.random()*6.28;
+        if(applyHit(e, z.owner, 0.3, Math.cos(a), Math.sin(a), 0.5)) e.vy += 11;
+      }
+    }
   }
 }
 
@@ -1185,8 +1356,15 @@ const sfx = {
     else if(id === 'kazoo') tone(370+Math.random()*40, 330, 0.07, 0.055*v, 'triangle');
     else if(id === 'tuba'){ tone(92, 70, 0.38, 0.2*v, 'triangle'); tone(46, 40, 0.34, 0.14*v, 'sine'); }
     else if(id === 'bagpipe'){ tone(196, 185, 0.2, 0.09*v, 'triangle'); tone(294, 280, 0.2, 0.07*v, 'triangle'); thump(0.12*v, 500, 0.12); }
-    else { tone(440, 760, 0.16, 0.08*v, 'sine'); }
+    else if(id === 'whistle') tone(440, 760, 0.16, 0.08*v, 'sine');
+    else if(id === 'mortar'){ tone(110, 60, 0.3, 0.17*v, 'triangle'); thump(0.16*v, 340, 0.2); }
+    else if(id === 'accordion') tone(262+Math.random()*30, 247, 0.16, 0.05*v, 'triangle');
+    else if(id === 'cymbal'){ thump(0.14*v, 900, 0.3); tone(520, 500, 0.3, 0.04*v, 'sine'); }
+    else if(id === 'triangle'){ tone(660, 655, 0.6, 0.07*v, 'sine'); tone(990, 985, 0.4, 0.03*v, 'sine'); }
+    else tone(330, 300, 0.09, 0.09*v, 'triangle');
   },
+  splash(v){ thump(0.36*v, 700, 0.5); tone(200, 90, 0.35, 0.08*v, 'sine'); },
+  whoopee(v){ tone(140, 70, 0.5, 0.14*v, 'sawtooth'); tone(95, 60, 0.45, 0.08*v, 'square', 0.05); },
   hit(t){ const f = 240 + 300*Math.min(1,t.infl); tone(f, f*1.45, 0.16, 0.13*near(t), 'sine'); },
   pop(v){ thump(0.5*v, 480, 0.32); tone(150, 45, 0.35, 0.22*v, 'sine'); tone(392, 330, 0.3, 0.07*v, 'sine', 0.12); },
   fall(v){ tone(330, 60, 0.9, 0.12*v, 'sine'); },
@@ -1264,11 +1442,11 @@ function hud(dt){
 /* ================= rounds ================= */
 function beginRound(first){
   for(const e of ents) e.kills = 0;
-  winner = null; shots = []; parts = []; feedLines = []; drawFeed();
+  winner = null; shots = []; parts = []; zones = []; zonesAll = []; net.tripped = {}; feedLines = []; drawFeed();
   started = true; state = 'countdown'; cd = first;
 }
 function startMatch(){   /* solo: you against bots */
-  const pool = [0,1,2,3,5], bots = [];
+  const pool = [0,1,2,3,5,6,7,8,9,10,11], bots = [];
   for(let i=0;i<botCount;i++){
     const b = makeEnt('bot', 'b' + i, BOT_NAMES[i], i+1);
     b.diff = diff; b.weapon = Math.floor(Math.random()*WEAPONS.length); b.abil = pool[Math.floor(Math.random()*pool.length)];
@@ -1298,7 +1476,7 @@ function update(dt){
   for(const e of ents) if(e.kind === 'bot') updateBot(e, dt);
   for(const e of ents) if(e.kind !== 'remote') physics(e, dt);
   if(net.on && net.up) netTick(dt);
-  updateShots(dt); updateParts(dt);
+  updateShots(dt); updateZones(dt); updateParts(dt);
   shake = Math.max(0, shake - dt*2.2); hurt = Math.max(0, hurt - dt*2.5); hitMark = Math.max(0, hitMark - dt*6);
   fovPunch = Math.max(0, fovPunch - dt*7); flash = Math.max(0, flash - dt*3);
   if(dashGain) dashGain.gain.setTargetAtTime(player.dashing ? 0.13 : 0, AC.currentTime, 0.06);
@@ -1314,9 +1492,10 @@ function update(dt){
 function netPublish(dt){
   net.sendT -= dt; if(net.sendT > 0 || !net.tr) return; net.sendT = net.tr.rate;
   const P = player;
-  const o = {v:2, id:P.id, nm:P.name, lk:P.look, w:P.weapon, a:P.abil, role:net.role, mn:net.mn, hb:(++net.hb)&1023,
+  const o = {v:3, id:P.id, nm:P.name, lk:P.look, w:P.weapon, a:P.abil, role:net.role, mn:net.mn, hb:(++net.hb)&1023,
     p:[r2(P.x),r2(P.y),r2(P.z), r2(P.vx),r2(P.vy),r2(P.vz), r3(wrap(P.yaw)), r3(P.pitch)],
-    i:r3(P.infl), f:(P.dashing?1:0)|(P.onGround?2:0)|((P.dead || !started)?4:0)|(P.shieldT>0?8:0)|(P.shrinkT>0?16:0)|(P.spawnT>0?32:0),
+    i:r3(P.infl), f:(P.dashing?1:0)|(P.onGround?2:0)|((P.dead || !started)?4:0)|(P.shieldT>0?8:0)|(P.shrinkT>0?16:0)|(P.spawnT>0?32:0)|(P.freezeT>0?64:0),
+    zn:zones.filter(z => z.owner === P).slice(0,4).map(z => [z.type === 'vortex' ? 1 : 2, r2(z.x), r2(z.y), r2(z.z), r2(z.t)]),
     g:P.hook ? [r2(P.hook.x),r2(P.hook.y),r2(P.hook.z)] : 0,
     sh:net.shLog.slice(), ht:net.htLog.slice(), fx:net.fxLog.slice(), kl:Object.assign({}, net.kl)};
   if(net.role === 'host'){ o.ph = net.ph; o.th = [net.thSeq, th.b, th.warned ? 1 : 0]; }
@@ -1328,7 +1507,7 @@ function cleanName(s){ return (typeof s === 'string' ? s : '').replace(/[\u0000-
 function netFrame(list){
   const seen = new Set();
   for(const o of list){
-    if(!o || o.v !== 2 || typeof o.id !== 'string' || o.id === player.id || !/^p[a-z0-9]{5}$/.test(o.id) || seen.has(o.id)) continue;
+    if(!o || o.v !== 3 || typeof o.id !== 'string' || o.id === player.id || !/^p[a-z0-9]{5}$/.test(o.id) || seen.has(o.id)) continue;
     let e = net.rem.get(o.id);
     if(!e){
       if(net.rem.size >= 7) continue;
@@ -1379,7 +1558,16 @@ function netApplyEnt(e, dt){
   }
   const f = num(o.f,0)|0;
   e.infl = clamp(num(o.i,0),0,1.2); e.dashing = !!(f&1); e.onGround = !!(f&2); e.dead = !!(f&4) || !same;
-  e.shieldT = f&8 ? 1 : 0; e.shrinkT = f&16 ? 1 : 0; e.spawnT = f&32 ? 1 : 0;
+  e.shieldT = f&8 ? 1 : 0; e.shrinkT = f&16 ? 1 : 0; e.spawnT = f&32 ? 1 : 0; e.freezeT = f&64 ? 1 : 0;
+  /* their whirlpools and mines; a mine I already stepped on stays hidden until they take it away */
+  const zn = [];
+  if(same && Array.isArray(o.zn)) for(const z of o.zn.slice(0,4)){
+    if(!Array.isArray(z)) continue;
+    const zx = clamp(num(z[1],0),-60,60), zy = clamp(num(z[2],0),-10,60), zz = clamp(num(z[3],0),-60,60), ty = z[0] === 1 ? 'vortex' : 'mine';
+    if(ty === 'mine' && net.tripped[e.id + ':' + Math.round(zx) + ':' + Math.round(zz)]) continue;
+    zn.push({type:ty, x:zx, y:zy, z:zz, t:clamp(num(z[4],0),0,30), owner:e});
+  }
+  e.zn = zn;
   e.hook = Array.isArray(o.g) ? {x:clamp(num(o.g[0],0),-200,200), y:clamp(num(o.g[1],0),-60,200), z:clamp(num(o.g[2],0),-200,200)} : null;
   anim(e, dt);
   if(e.dashing && !e.dead && Math.random() < dt*45){ const h = headC(e); spawnP(h.x, h.y-h.R*0.5, h.z, 1, 2, [1,0.96,0.9], 0.16, 0.5, -1); }
@@ -1398,7 +1586,7 @@ function netApplyEnt(e, dt){
   if(Array.isArray(o.ht)) for(const h of o.ht){
     if(!Array.isArray(h) || !(num(h[0],0) > e.seenHt)) continue;
     e.seenHt = h[0];
-    if(h[1] === player.id && same && state === 'play' && !player.dead) applyHit(player, e, clamp(num(h[2],0),0,0.5), num(h[3],0), num(h[4],1), clamp(num(h[5],1),0,4));
+    if(h[1] === player.id && same && state === 'play' && !player.dead) applyHit(player, e, clamp(num(h[2],0),0,0.5), num(h[3],0), num(h[4],1), clamp(num(h[5],1),0,4), clamp(num(h[6],0)|0,0,2), num(h[7],0), num(h[8],0), num(h[9],0));
   }
   if(Array.isArray(o.fx)) for(const x of o.fx){
     if(!Array.isArray(x) || !(num(x[0],0) > e.seenFx)) continue;
@@ -1447,7 +1635,7 @@ async function roomTransport(room, role, code, cb){
   let chan = room;
   try { chan = await room.join('duel-' + code.toLowerCase()); } catch(e){ chan = room; }
   let closed = false, up = false;
-  const fits = p => !p.sameTab && p.presence && p.presence.v === 2 && p.presence.code === code;
+  const fits = p => !p.sameTab && p.presence && p.presence.v === 3 && p.presence.code === code;
   const un = chan.onPeers(ch => {
     if(closed) return;
     const list = ch.peers.filter(fits).map(p => p.presence);
@@ -1459,7 +1647,7 @@ async function roomTransport(room, role, code, cb){
     }
     cb.frame(list);
   }, () => { if(!closed) cb.fail('room'); });
-  chan.presence({v:2, code, role, id:player.id}).catch(() => {});
+  chan.presence({v:3, code, role, id:player.id}).catch(() => {});
   if(role === 'host'){ up = true; setTimeout(() => { if(!closed) cb.up(); }, 0); }
   return { rate:0.05,
     send(o){ o.code = code; chan.presence(o).catch(() => {}); },
@@ -1523,7 +1711,8 @@ async function netStart(role){
   if(role === 'guest' && !/^[A-Z0-9]{4}$/.test(code)){ netMsg('Type the 4-letter code your friend sees.'); return; }
   initAudio(); netMsg('');
   net.rem.clear();
-  Object.assign(net, {on:true, role, up:false, tr:null, code, mn:0, ph:0, kl:{}, shLog:[], htLog:[], fxLog:[], thSeq:0, seenTh:-1, seenWarn:0, sendT:0});
+  Object.assign(net, {on:true, role, up:false, tr:null, code, mn:0, ph:0, kl:{}, shLog:[], htLog:[], fxLog:[], thSeq:0, seenTh:-1, seenWarn:0, sendT:0, tripped:{}});
+  zones = []; zonesAll = [];
   const sess = ++net.sess, mine = () => net.on && net.sess === sess;
   state = 'menu'; started = false; running = false; inputOn = false; shots = []; ents = [player]; winner = null;
   player.kills = 0; player.look = lookOf(myId); player.name = myName(); themeSet(0); placeAt(player, 0);
@@ -1556,21 +1745,26 @@ function netLeave(msg){
 
 /* ================= render ================= */
 function mixc(a, b, t){ return [lerp(a[0],b[0],t), lerp(a[1],b[1],t), lerp(a[2],b[2],t)]; }
+function dim(c, k){ return [c[0]*k, c[1]*k, c[2]*k]; }
 /* a round bar from a to c, radius r0 at a and r1 at c */
 function tube(a, c, r0, r1, col, em, pat, nofog){
   const dx = c[0]-a[0], dy = c[1]-a[1], dz = c[2]-a[2], len = Math.hypot(dx,dy,dz) || 1e-4;
   push(cyls, (a[0]+c[0])/2,(a[1]+c[1])/2,(a[2]+c[2])/2, r0*2,len,r0*2, Math.atan2(dx,dz), Math.acos(clamp(dy/len,-1,1)),
     col[0],col[1],col[2], em||0, pat||0, 0, r1/r0-1, nofog||0);
 }
-function ball(p, r, col, em, pat){ push(spheres, p[0],p[1],p[2], r,r,r, 0,0, col[0],col[1],col[2], em||0, pat||0); }
+function ball(p, r, col, em, pat, nofog){ push(spheres, p[0],p[1],p[2], r,r,r, 0,0, col[0],col[1],col[2], em||0, pat||0, 0, 0, nofog||0); }
+/* a box whose length runs along d */
+function boxAlong(p, d, w, h, len, col, em, pat){ push(cubes, p[0],p[1],p[2], w,h,len, Math.atan2(d[0],d[2]), -Math.asin(clamp(d[1],-1,1)), col[0],col[1],col[2], em||0, pat||0); }
+function box(x,y,z, sx,sy,sz, col, pat, nofog, yaw){ push(cubes, x,y,z, sx,sy,sz, yaw||0,0, col[0],col[1],col[2],0, pat||0, 0, 0, nofog||0); }
 
-/* the five weapons. Mouth end at A, pointing along d. Returns three spots on top where fingers rest. */
+/* the ten weapons. Mouth end at A, pointing along d. Returns three spots on top where fingers rest. */
 function drawWeapon(wi, A, d, sc, k, press){
   const at = t => [A[0]+d[0]*t*sc, A[1]+d[1]*t*sc, A[2]+d[2]*t*sc];
   const off = (p, u) => [p[0], p[1]+u*sc, p[2]];
   const sl = Math.hypot(d[0], d[2]) || 1, sx = -d[2]/sl, sz = d[0]/sl;                 /* sideways */
   const side = (p, s) => [p[0]+sx*s*sc, p[1], p[2]+sz*s*sc];
   const BR = C.brass, M = 4, caps = [], id = WEAPONS[wi].id, kk = 1+(k-1)*0.5;
+  const grip = (t0, up) => { for(let i=0;i<3;i++) caps.push(off(at(t0+i*0.05), up)); };
   if(id === 'horn' || id === 'tuba'){
     const fat = id === 'tuba' ? 1.7 : 1, col = id === 'tuba' ? [0.86,0.60,0.22] : BR;
     tube(at(-0.035), at(0.03), 0.024*sc, 0.011*sc, [0.92,0.9,0.88], 0, M);
@@ -1602,20 +1796,19 @@ function drawWeapon(wi, A, d, sc, k, press){
       const m0 = off(side(at(0.12), 0.028*s), 0.022); tube(m0, off(m0, 0.016), 0.016*sc, 0.016*sc, WH, 0, 6);
     }
     tube(side(at(0.06), -0.028), side(at(0.06), 0.028), 0.01*sc, 0.01*sc, DK); tube(side(at(0.24), -0.028), side(at(0.24), 0.028), 0.01*sc, 0.01*sc, DK);
-    for(let i=0;i<3;i++) caps.push(off(at(0.07+i*0.05), 0.035));
+    grip(0.07, 0.035);
   } else if(id === 'bagpipe'){
     const bag = off(at(0.14), -0.075), yaw = Math.atan2(d[0], d[2]);
     push(spheres, bag[0],bag[1],bag[2], 0.085*sc,0.08*sc,0.13*sc, yaw,0, 0.80,0.20,0.26,0, 5);
     tube(at(-0.03), bag, 0.012*sc, 0.016*sc, DK);
-    const fan = [[-0.07,0.09],[0,0.13],[0.07,0.09]];
-    for(const f of fan){
+    for(const f of [[-0.07,0.09],[0,0.13],[0.07,0.09]]){
       const tip = side(off(at(0.56), f[1]), f[0]), mid = [lerp(bag[0],tip[0],0.86), lerp(bag[1],tip[1],0.86), lerp(bag[2],tip[2],0.86)];
       tube(off(bag, 0.03), mid, 0.016*sc, 0.014*sc, DK);
       tube(mid, tip, 0.014*sc, 0.026*sc*k, WH, 0, 6);
     }
     tube(off(bag,-0.02), at(0.42), 0.014*sc, 0.012*sc, [0.86,0.60,0.22], 0, M);
-    for(let i=0;i<3;i++) caps.push(off(at(0.09+i*0.05), 0.012));
-  } else {
+    grip(0.09, 0.012);
+  } else if(id === 'whistle'){
     const SV = [0.82,0.85,0.92];
     tube(at(-0.04), at(0.0), 0.02*sc, 0.012*sc, WH, 0, 6);
     tube(at(0.0), at(0.62), 0.014*sc, 0.014*sc, SV, 0, M);
@@ -1624,7 +1817,53 @@ function drawWeapon(wi, A, d, sc, k, press){
     tube(at(sp), off(at(sp), -0.06), 0.008*sc, 0.008*sc, SV, 0, M); ball(off(at(sp), -0.065), 0.016*sc, RED, 0, 6);
     tube(at(0.62), at(0.68), 0.014*sc, 0.034*sc*k, SV, 0, M);
     tube(at(0.681), at(0.683), 0.028*sc*k, 0.028*sc*k, [0.25,0.12,0.2], 0, 0);
-    for(let i=0;i<3;i++) caps.push(off(at(0.08+i*0.05), 0.016));
+    grip(0.08, 0.016);
+  } else if(id === 'mortar'){
+    /* a blunderbuss of a bugle: short, fat, with a huge dark mouth */
+    const col = [0.72,0.48,0.24];
+    tube(at(-0.04), at(0.02), 0.026*sc, 0.014*sc, [0.92,0.9,0.88], 0, M);
+    tube(at(0.02), at(0.14), 0.02*sc, 0.03*sc, col, 0, M);
+    tube(at(0.14), at(0.34), 0.03*sc, 0.05*sc, col, 0, M);
+    tube(at(0.16), at(0.19), 0.045*sc, 0.045*sc, DK, 0, M); tube(at(0.28), at(0.31), 0.056*sc, 0.056*sc, DK, 0, M);
+    tube(at(0.34), at(0.44), 0.05*sc, 0.125*sc*k, col, 0, M);
+    tube(at(0.44), at(0.452), 0.125*sc*k, 0.135*sc*k, BR, 0, M);
+    tube(at(0.4525), at(0.454), 0.115*sc*k, 0.115*sc*k, [0.22,0.1,0.16], 0, 0);
+    const c0 = off(at(0.2), -0.07); ball(c0, 0.045*sc, col, 0, M);
+    grip(0.05, 0.03);
+  } else if(id === 'accordion'){
+    const sq = 1-0.35*press;
+    boxAlong(off(at(0.04), -0.01), d, 0.13*sc, 0.17*sc, 0.05*sc, RED, 0, 6);
+    for(let i=0;i<6;i++) boxAlong(off(at(0.085+i*0.03*sq), -0.01), d, (i%2 ? 0.115 : 0.095)*sc, (i%2 ? 0.155 : 0.135)*sc, 0.016*sc, i%2 ? DK : WH);
+    const fe = 0.085+6*0.03*sq+0.01;
+    boxAlong(off(at(fe+0.02), -0.01), d, 0.13*sc, 0.17*sc, 0.05*sc, RED, 0, 6);
+    for(let i=0;i<4;i++) ball(side(off(at(fe+0.047), -0.05+i*0.03), -0.03), 0.011*sc, WH, 0, 6);
+    for(let i=0;i<3;i++) tube(side(off(at(fe+0.045), 0.02-i*0.035), 0.035), side(off(at(fe+0.11+0.02*k), 0.02-i*0.035), 0.035), 0.012*sc, 0.02*sc*k, BR, 0, M);
+    grip(0.02, 0.085);
+  } else if(id === 'cymbal'){
+    tube(at(0.0), at(0.2), 0.015*sc, 0.013*sc, [0.60,0.40,0.25]);
+    tube(at(0.2), at(0.30), 0.006*sc, 0.006*sc, DK);
+    tube(at(0.30), at(0.312), 0.15*sc*kk, 0.15*sc*kk, [0.98,0.82,0.30], 0, M);
+    tube(at(0.312), at(0.335), 0.05*sc, 0.02*sc, [0.98,0.82,0.30], 0, M);
+    tube(at(0.288), at(0.30), 0.04*sc, 0.15*sc*kk, [0.9,0.72,0.26], 0, M);
+    grip(0.04, 0.02);
+  } else if(id === 'triangle'){
+    const SV = [0.86,0.88,0.94], c0 = at(0.30);
+    const top = off(c0, 0.11), lft = side(off(c0, -0.07), -0.1), rgt = side(off(c0, -0.07), 0.1);
+    tube(top, lft, 0.009*sc, 0.009*sc, SV, 0, M); tube(lft, rgt, 0.009*sc, 0.009*sc, SV, 0, M); tube(rgt, [lerp(rgt[0],top[0],0.85), lerp(rgt[1],top[1],0.85), lerp(rgt[2],top[2],0.85)], 0.009*sc, 0.009*sc, SV, 0, M);
+    tube(off(at(0.14), 0.05), top, 0.004*sc, 0.004*sc, RED);
+    tube(at(0.0), at(0.15), 0.014*sc, 0.012*sc, [0.60,0.40,0.25]); tube(at(0.15), off(at(0.14), 0.05), 0.008*sc, 0.008*sc, [0.60,0.40,0.25]);
+    const bt = side(off(c0, 0.0 - 0.04*press), 0.02);
+    tube(side(off(at(0.1), -0.04), 0.06), bt, 0.006*sc, 0.006*sc, SV, 0, M); ball(bt, 0.012*sc, SV, 0, M);
+    grip(0.03, 0.018);
+  } else {
+    /* vuvuzela: one long plastic cone */
+    const col = [0.55,0.92,0.30];
+    tube(at(-0.03), at(0.0), 0.02*sc, 0.013*sc, WH, 0, 6);
+    tube(at(0.0), at(0.45), 0.013*sc, 0.03*sc, col, 0, 6);
+    tube(at(0.45), at(0.68), 0.03*sc, 0.075*sc*k, col, 0, 6);
+    tube(at(0.681), at(0.683), 0.066*sc*k, 0.066*sc*k, [0.2,0.1,0.16], 0, 0);
+    tube(at(0.2), at(0.215), 0.022*sc, 0.022*sc, [1.0,0.85,0.2], 0, 6);
+    grip(0.06, 0.02);
   }
   return caps;
 }
@@ -1633,11 +1872,11 @@ function drawChar(e){
   const c = Math.cos(e.yaw), s = Math.sin(e.yaw);
   const P = (lx,ly,lz) => [e.x - c*lx + s*lz, e.y + ly, e.z + s*lx + c*lz];   /* lx to its right, lz forward */
   const infl = Math.min(1, e.infl), amp = e.moveAmt, SK = C.skin, LK = LOOKS[e.look], SH = LK.coat;
-  const TR = [SH[0]*0.42, SH[1]*0.42, SH[2]*0.55];
+  const TR = [SH[0]*0.42, SH[1]*0.42, SH[2]*0.55], LAP = dim(SH, 0.78);
   e.airS = (e.airS||0) + ((e.onGround ? 0 : 1) - (e.airS||0))*0.18;
   const air = e.airS, gnd = 1-air, ty = Math.abs(Math.sin(e.walk))*0.025*amp*gnd;
 
-  /* legs: thigh, knee, striped sock, spat, two-tone shoe */
+  /* legs: thigh, knee, striped sock, spat, two-tone shoe with laces */
   for(const side of [-1,1]){
     const ph = e.walk + (side > 0 ? 0 : Math.PI);
     const thg = Math.sin(ph)*0.75*amp*gnd + (0.2+0.25*side)*air;
@@ -1652,32 +1891,41 @@ function drawChar(e){
     const so = P(hx, ay-0.04, az+0.06); push(cubes, so[0],so[1],so[2], 0.15,0.045,0.31, e.yaw,0, DK[0],DK[1],DK[2],0, 0);
     const up = P(hx, ay-0.012, az+0.05); push(spheres, up[0],up[1],up[2], 0.074,0.062,0.135, e.yaw,0, RED[0],RED[1],RED[2],0, 6);
     ball(P(hx, ay-0.01, az+0.155), 0.066, WH, 0, 6);
+    ball(P(hx, ay+0.045, az+0.06), 0.02, WH); ball(P(hx, ay+0.04, az+0.1), 0.018, WH);
   }
 
-  /* tailcoat body, shirt front, buttons, bow tie, coat tails */
+  /* tailcoat body, lapels, shirt front, buttons, bow tie, belt, pocket square, coat tails */
   ball(P(0,0.63+ty,0), 0.17, TR);
   tube(P(0,0.62+ty,0), P(0,1.07+ty,0), 0.17, 0.215, SH);
+  tube(P(0,0.655+ty,0), P(0,0.70+ty,0), 0.176, 0.181, DK);
+  const bk = P(0,0.678+ty,0.178); push(cubes, bk[0],bk[1],bk[2], 0.06,0.05,0.02, e.yaw,0, C.brass[0],C.brass[1],C.brass[2],0, 4);
   const sf = P(0,0.88+ty,0.165); push(spheres, sf[0],sf[1],sf[2], 0.10,0.18,0.06, e.yaw,0, WH[0],WH[1],WH[2],0, 0);
-  ball(P(0,0.93+ty,0.222), 0.017, DK); ball(P(0,0.83+ty,0.215), 0.017, DK);
+  for(const side of [-1,1]){ const lp = P(0.105*side, 0.95+ty, 0.175); push(cubes, lp[0],lp[1],lp[2], 0.085,0.2,0.03, e.yaw+0.45*side, 0.12, LAP[0],LAP[1],LAP[2],0, 0); }
+  const pk = P(-0.13, 0.93+ty, 0.185); push(cubes, pk[0],pk[1],pk[2], 0.05,0.035,0.02, e.yaw-0.4,0, LK.iris[0],LK.iris[1],LK.iris[2],0, 0);
+  ball(P(0,0.93+ty,0.222), 0.017, DK); ball(P(0,0.83+ty,0.215), 0.017, DK); ball(P(0,0.75+ty,0.2), 0.017, DK);
   const bt = P(0,1.035+ty,0.225);
   tube(bt, P(0.105,1.04+ty,0.215), 0.016, 0.052, RED); tube(bt, P(-0.105,1.04+ty,0.215), 0.016, 0.052, RED); ball(bt, 0.03, RED);
   const sway = Math.sin(e.walk)*0.2*amp;
   for(const side of [-1,1]){ const t = P(0.075*side, 0.49+ty, -0.185); push(cubes, t[0],t[1],t[2], 0.115,0.30,0.035, e.yaw, 0.28+sway*side+air*0.6, SH[0],SH[1],SH[2],0, 0); }
 
-  /* left arm swings (or flails in the air); right arm holds the weapon */
+  /* left arm swings (or flails in the air) and has cuff and fingers; right arm holds the weapon */
   const sw = -Math.sin(e.walk)*0.6*amp*gnd + (2.5 + Math.sin(time*9 + e.look)*0.35)*air, f1 = sw+0.45;
   const S1 = P(-0.225,0.99+ty,0), E1 = P(-0.265, 0.99+ty-Math.cos(sw)*0.19, Math.sin(sw)*0.19);
-  const H1 = P(-0.265, 0.99+ty-Math.cos(sw)*0.19-Math.cos(f1)*0.18, Math.sin(sw)*0.19+Math.sin(f1)*0.18);
-  ball(S1, 0.062, SH); tube(S1, E1, 0.052, 0.046, SH); ball(E1, 0.046, SH); tube(E1, H1, 0.046, 0.04, SH); ball(H1, 0.058, WH);
+  const hy1 = 0.99+ty-Math.cos(sw)*0.19-Math.cos(f1)*0.18, hz1 = Math.sin(sw)*0.19+Math.sin(f1)*0.18, H1 = P(-0.265, hy1, hz1);
+  ball(S1, 0.062, SH); tube(S1, E1, 0.052, 0.046, SH); ball(E1, 0.046, SH); tube(E1, H1, 0.046, 0.04, SH);
+  tube([lerp(E1[0],H1[0],0.72), lerp(E1[1],H1[1],0.72), lerp(E1[2],H1[2],0.72)], H1, 0.05, 0.05, WH); ball(H1, 0.058, WH);
+  for(let i=-1;i<=1;i++) ball(P(-0.265+i*0.035, hy1-Math.cos(f1)*0.06, hz1+Math.sin(f1)*0.06), 0.022, WH);
   const rk = e.recoil*0.05;
   const S2 = P(0.225,0.99+ty,0), E2 = P(0.30,0.83+ty,0.05-rk), H2 = P(0.255,0.93+ty,0.235-rk);
-  ball(S2, 0.062, SH); tube(S2, E2, 0.052, 0.046, SH); ball(E2, 0.046, SH); tube(E2, H2, 0.046, 0.04, SH); ball(H2, 0.058, WH);
+  ball(S2, 0.062, SH); tube(S2, E2, 0.052, 0.046, SH); ball(E2, 0.046, SH); tube(E2, H2, 0.046, 0.04, SH);
+  tube([lerp(E2[0],H2[0],0.72), lerp(E2[1],H2[1],0.72), lerp(E2[2],H2[2],0.72)], H2, 0.05, 0.05, WH); ball(H2, 0.058, WH);
   const hp = e.pitch*0.6, chp = Math.cos(hp), d = [s*chp, Math.sin(hp), c*chp];
   drawWeapon(e.weapon, [H2[0]-d[0]*0.16, H2[1]+0.05-d[1]*0.16, H2[2]-d[2]*0.16], d, 1, 1+0.5*e.recoil, e.recoil);
   if(e.hook) tube(H2, [e.hook.x,e.hook.y,e.hook.z], 0.03, 0.02, [0.96,0.52,0.62], 0.3, 0);
 
   /* head: one big eyeball with lids that blink, squint by mood and fly open when hit */
   const hc = headC(e), R = hc.R*(1 + 0.22*e.squash*Math.sin(e.squash*18) + 0.025*infl*Math.sin(time*9));
+  const HP = (lx,ly,lz) => [hc.x - c*lx*R + s*lz*R, hc.y + ly*R, hc.z + s*lx*R + c*lz*R];   /* in head radii */
   tube(P(0,1.05+ty,0), [hc.x, hc.y-R*0.8, hc.z], 0.075, 0.06, SK);
   push(spheres, hc.x,hc.y,hc.z, R,R,R, e.yaw,-e.pitch, LK.iris[0],LK.iris[1],LK.iris[2],0, 2, 0, 0.30-0.15*infl, 0);
   const mood = e.kind === 'bot' ? (diffName === 'sleepy' ? -0.36 : diffName === 'rude' ? -0.5 : -0.64) : -0.64;
@@ -1687,41 +1935,123 @@ function drawChar(e){
   const LR = R*1.045;
   push(domes, hc.x,hc.y,hc.z, LR,LR,LR, e.yaw, -e.pitch+lidU, SK[0],SK[1],SK[2],0, 0);
   push(domes, hc.x,hc.y,hc.z, LR,LR,LR, e.yaw, -e.pitch+Math.PI+lidL, SK[0]*0.96,SK[1]*0.93,SK[2]*0.93,0, 0);
+  /* one thick brow that says how it feels, and the optic nerve trailing behind like a ponytail */
+  const br = 0.80 + wide*0.25 - (mood+0.64)*0.5, ang = e.kind === 'bot' && diffName === 'rude' ? -0.14 : 0.03;
+  tube(HP(-0.52, br+ang, 0.80), HP(0, br-ang+0.06, 0.98), 0.07*R, 0.085*R, DK); tube(HP(0, br-ang+0.06, 0.98), HP(0.52, br+ang, 0.80), 0.085*R, 0.07*R, DK);
+  const NV = [0.92,0.46,0.52], wag = Math.sin(time*5 + e.look)*0.12;
+  tube(HP(0,0.1,-0.95), HP(wag*0.5,-0.25,-1.3), 0.11*R, 0.09*R, NV); tube(HP(wag*0.5,-0.25,-1.3), HP(wag,-0.75,-1.28), 0.09*R, 0.06*R, NV); ball(HP(wag,-0.75,-1.28), 0.075*R, NV);
 
-  /* top hat with a band in the owner's colour; it stays small however big the head gets */
+  /* top hat with a band in the owner's colour and a feather; it stays small however big the head gets */
   const hs = e.shrinkT > 0 ? 0.6 : 1, hy = hc.y + LR - 0.035*hs;
   push(cyls, hc.x,hy,hc.z, 0.46*hs,0.03,0.46*hs, e.yaw,0, DK[0],DK[1],DK[2],0, 0);
   tube([hc.x,hy,hc.z], [hc.x,hy+0.31*hs,hc.z], 0.135*hs, 0.152*hs, DK);
   tube([hc.x,hy+0.02,hc.z], [hc.x,hy+0.085*hs,hc.z], 0.141*hs, 0.143*hs, SH);
+  const fb = [hc.x - c*0.15*hs, hy+0.06*hs, hc.z + s*0.15*hs];
+  tube(fb, [fb[0]-c*0.1*hs-s*0.12*hs, fb[1]+0.42*hs, fb[2]+s*0.1*hs-c*0.12*hs], 0.034*hs, 0.006, LK.iris, 0, 6);
 
   /* bubble: a cage of beads circling the head */
   if(e.shieldT > 0) for(let i=0;i<12;i++){
     const a = time*3.2 + i*0.5236, rr = hc.R*1.35+0.35, tilt = i%2 ? 0.6 : -0.6;
     push(spheres, hc.x+Math.cos(a)*rr, hc.y+Math.sin(a)*rr*Math.sin(tilt), hc.z+Math.sin(a)*rr*Math.cos(tilt), 0.075,0.075,0.075, 0,0, 0.6,0.85,1.0,0.35, 6);
   }
+  /* frozen: ice crystals grow around the feet and snow circles the head */
+  if(e.freezeT > 0){
+    const ICE = [0.74,0.90,1.0];
+    for(let i=0;i<6;i++){ const a = i*1.047+e.look, r = 0.42; tube([e.x+Math.cos(a)*r, e.y, e.z+Math.sin(a)*r], [e.x+Math.cos(a)*r*1.4, e.y+0.7+(i%3)*0.25, e.z+Math.sin(a)*r*1.4], 0.16, 0.01, ICE, 0, 6); }
+    for(let i=0;i<8;i++){ const a = time*2 + i*0.785; ball([hc.x+Math.cos(a)*(hc.R+0.3), hc.y+Math.sin(a*2)*0.2, hc.z+Math.sin(a)*(hc.R+0.3)], 0.06, WH, 0.5); }
+  }
 }
 
-/* ---------- decorations for each world; s runs 0..1 while the world arrives or leaves ---------- */
+/* ---------- scenery pieces ---------- */
+function palm(x, y, z, hgt, yaw, s, nf){
+  const TRK = [0.62,0.44,0.28], LEAF = [0.30,0.68,0.34], lx = Math.sin(yaw), lz = Math.cos(yaw);
+  let px = x, py = y, pz = z;
+  for(let i=0;i<5;i++){
+    const seg = hgt/5*s, nx = px+lx*0.06*seg*(i+1), ny = py+seg, nz = pz+lz*0.06*seg*(i+1);
+    tube([px,py,pz], [nx,ny,nz], (0.34-i*0.035)*s+0.01, (0.31-i*0.035)*s+0.01, TRK, 0, 5, nf);
+    px = nx; py = ny; pz = nz;
+  }
+  for(let k=0;k<7;k++){
+    const a = yaw + k*0.898 + 0.3, sw = Math.sin(time*1.1 + x + k)*0.05, L = 2.4*s*(0.85+0.075*((k*7)%3));
+    const cn = Math.cos(a), sn = Math.sin(a);
+    push(cubes, px+sn*L*0.25, py+0.24*s, pz+cn*L*0.25, 0.55*s,0.05*s+0.01,L*0.52, a,-0.45, LEAF[0],LEAF[1],LEAF[2],0, 0, 0, 0, nf);
+    push(cubes, px+sn*L*0.70, py+(0.06+sw)*s, pz+cn*L*0.70, 0.42*s,0.05*s+0.01,L*0.5, a,0.5+sw, LEAF[0]*0.9,LEAF[1]*0.92,LEAF[2]*0.9,0, 0, 0, 0, nf);
+  }
+  for(let k=0;k<3;k++) ball([px+Math.cos(k*2.1)*0.25*s, py-0.12*s, pz+Math.sin(k*2.1)*0.25*s], 0.17*s, [0.45,0.30,0.18], 0, 0, nf);
+}
+function cloud(x, y, z, sc, s, nf){
+  const blobs = [[0,0,0,1],[1.3,-0.1,0.2,0.75],[-1.3,-0.15,-0.1,0.8],[0.5,0.45,0,0.7],[-0.5,0.4,0.2,0.6]];
+  for(const b of blobs) push(spheres, x+b[0]*sc, y+b[1]*sc, z+b[2]*sc, b[3]*sc*s,b[3]*sc*0.6*s,b[3]*sc*0.8*s, 0,0, 1,1,1,0.72, 0, 0, 0, nf);
+}
+function pine(x, y, z, hgt, s, nf){
+  tube([x,y,z], [x,y+hgt*0.3*s,z], 0.25*s+0.01, 0.2*s+0.01, [0.45,0.32,0.22], 0, 0, nf);
+  for(let i=0;i<3;i++) tube([x,y+hgt*(0.2+i*0.24)*s,z], [x,y+hgt*(0.56+i*0.24)*s,z], (1.5-i*0.38)*s+0.01, 0.03, [0.20,0.48,0.38], 0, 0, nf);
+  ball([x,y+hgt*1.02*s,z], 0.14*s, WH, 0, 0, nf);
+}
+
+/* ---------- the surroundings of each world; s runs 0..1 while the world arrives or leaves ---------- */
 const PROPS = [
-  function candy(s){
-    const c = floorHalf-1.3;
-    for(const sx of [-1,1]) for(const sz of [-1,1]){
-      const x = sx*c, z = sz*c;
-      push(cyls, x,0.13,z, 0.6*s,0.26,0.6*s, 0,0, DK[0],DK[1],DK[2],0, 0);
-      tube([x,0.26,z], [x,0.26+3.04*s,z], 0.09, 0.07, RED, 0, 5);
-      tube([x,0.26+3.04*s,z], [x,0.38+3.04*s,z], 0.07, 0.2*s+0.01, DK);
-      ball([x,0.64+3.04*s,z], 0.3*s, [1.0,0.93,0.72], 0.85, 0);
+  function island(s){
+    const Y = -2.3, SAND = [0.97,0.87,0.62], GRASS = [0.42,0.74,0.36], ROCK = [0.50,0.47,0.46], WOOD = [0.62,0.44,0.28], N = 0.35;
+    /* the main island: beach, hills, a smoking volcano, palms, huts and a pier */
+    const mx = -6, mz = -100;
+    tube([mx,Y-2,mz], [mx,Y+0.7*s,mz], 62, 50, SAND, 0, 0, N);
+    push(cyls, mx,Y+0.04,mz, 125*s,0.06,125*s, 0,0, 1,1,1,0.6, 0, 0, 0, N);
+    push(spheres, mx+8,Y+0.5,mz-8, 40*s,12*s,28*s, 0.3,0, GRASS[0],GRASS[1],GRASS[2],0, 0, 0, 0, N);
+    push(spheres, mx-24,Y+0.5,mz+2, 20*s,7.5*s,16*s, 0,0, GRASS[0]*0.9,GRASS[1]*0.94,GRASS[2]*0.9,0, 0, 0, 0, N);
+    const vx = mx+16, vz = mz-22, vt = Y+2+36*s;
+    tube([vx,Y+2,vz], [vx,vt,vz], 25, 7, [0.52,0.43,0.40], 0, 3, N);
+    tube([vx,vt-0.3,vz], [vx,vt+0.2,vz], 7.2, 6.4, [0.34,0.26,0.26], 0, 0, N);
+    ball([vx,vt-0.6,vz], 5.6*s, [1.0,0.52,0.16], 0.85, 0, N);
+    for(let i=0;i<6;i++){ const q = (time*1.4+i*3.1)%18, r = (2.2+q*0.32)*s; push(spheres, vx+Math.sin(i*2.3+q*0.2)*q*0.25, vt+2+q, vz+q*0.4, r,r*0.8,r, 0,0, 0.92,0.92,0.94,0.6, 0, 0, 0, N); }
+    [[-42,-72],[-31,-64],[-19,-60],[-5,-58],[9,-59],[23,-63],[36,-71],[-50,-86],[45,-88],[2,-66],[-12,-70],[18,-72]].forEach((p,i) => palm(p[0], Y+0.5, p[1], 6+(i%3)*1.3, i*1.3, s, N));
+    for(let i=0;i<3;i++){
+      const hx = -24+i*19, hz = -70-(i%2)*4, hy = Y+0.6;
+      for(const a of [[-1.6,-1.6],[1.6,-1.6],[-1.6,1.6],[1.6,1.6]]) tube([hx+a[0],hy-0.4,hz+a[1]], [hx+a[0],hy+1.1*s,hz+a[1]], 0.16, 0.16, WOOD, 0, 0, N);
+      box(hx,hy+1.2*s,hz, 4.2*s,0.2,4.2*s, WOOD, 3, N); box(hx,hy+2.5*s,hz, 3.6*s,2.4*s,3.6*s, [0.86,0.70,0.46], 3, N);
+      box(hx,hy+2.1*s,hz+1.82*s, 0.9*s,1.6*s,0.06, [0.30,0.20,0.16], 0, N); box(hx+1.0*s,hy+2.8*s,hz+1.82*s, 0.7*s,0.6*s,0.06, [0.55,0.80,0.95], 0, N);
+      tube([hx,hy+3.7*s,hz], [hx,hy+6.2*s,hz], 3.5*s+0.01, 0.15, [0.90,0.76,0.38], 0, 3, N);
     }
-    for(let i=0;i<12;i++){
-      const a = i*0.524 + time*0.02*(i%2 ? 1 : -1), rad = 30 + (i*7%13), col = PASTEL[i%PASTEL.length], r = (1.1+(i%3)*0.5)*s;
-      const x = Math.cos(a)*rad, z = Math.sin(a)*rad, y = 3 + (i*5%14) + Math.sin(time*0.4+i)*1.2, by = y-r*1.16;
-      push(spheres, x,y,z, r,r*1.18,r, 0,0, col[0],col[1],col[2],0, 6);
-      tube([x,by+0.05,z], [x,by-0.28*s,z], 0.07*s+0.001, 0.19*s+0.001, col);
-      tube([x,by-0.28*s,z], [x+Math.sin(time*0.9+i)*0.35, by-3.6*s, z+Math.cos(time*0.7+i)*0.35], 0.022, 0.022, DK);
+    for(let i=0;i<8;i++){ box(0,Y+0.95,-56+i*2.1, 2.5*s,0.16,1.95, WOOD, 3, N); if(i%2 === 0) for(const sx of [-1,1]) tube([sx*1.15,Y-1,-56+i*2.1], [sx*1.15,Y+1.5*s,-56+i*2.1], 0.14, 0.14, dim(WOOD,0.75), 0, 0, N); }
+    /* lighthouse on its rock */
+    const lx = 66, lz = -46, lb = Y+2.2*s;
+    tube([lx,Y-1.5,lz], [lx,lb,lz], 8, 4.4, ROCK, 0, 0, N); push(cyls, lx,Y+0.04,lz, 17.5*s,0.06,17.5*s, 0,0, 1,1,1,0.6, 0, 0, 0, N);
+    tube([lx,lb,lz], [lx,lb+14*s,lz], 2.3, 1.6, RED, 0, 5, N);
+    push(cyls, lx,lb+14.1*s,lz, 4.6*s,0.3,4.6*s, 0,0, DK[0],DK[1],DK[2],0, 0, 0, 0, N);
+    ball([lx,lb+15.2*s,lz], 1.1*s, [1.0,0.95,0.7], 0.6+0.35*Math.sin(time*2.2), 0, N);
+    tube([lx,lb+16.2*s,lz], [lx,lb+18.2*s,lz], 1.7*s+0.01, 0.1, RED, 0, 0, N);
+    /* small islands all round, each with surf, palms and a rock */
+    [[60,36,10],[-66,26,12],[-60,-34,8],[42,72,11],[-30,80,9],[88,-2,7],[-90,60,13],[10,100,10]].forEach((p,i) => {
+      push(spheres, p[0],Y-0.3,p[1], p[2]*s,2.0*s,p[2]*0.8*s, i,0, SAND[0],SAND[1],SAND[2],0, 0, 0, 0, N);
+      push(cyls, p[0],Y+0.04,p[1], p[2]*2.15*s,0.06,p[2]*1.75*s, i,0, 1,1,1,0.6, 0, 0, 0, N);
+      palm(p[0]-p[2]*0.2, Y+1.2*s, p[1], 5+(i%3), i*2.1, s, N); if(i%2 === 0) palm(p[0]+p[2]*0.3, Y+1.0*s, p[1]+p[2]*0.15, 4+(i%2)*1.5, i*0.7+2, s, N);
+      ball([p[0]+p[2]*0.45, Y+0.7*s, p[1]-p[2]*0.3], 1.3*s, ROCK, 0, 0, N);
+    });
+    /* rocks and bobbing buoys near the deck */
+    for(let i=0;i<6;i++){ const a = i*1.05+0.4, r = floorHalf+7+(i*5%7), x = Math.cos(a)*r, z = Math.sin(a)*r, q = (1.2+(i%3)*0.6)*s;
+      push(spheres, x,Y+0.1,z, q*1.3,q*0.8,q, i,0, ROCK[0],ROCK[1],ROCK[2],0, 0); push(cyls, x,Y+0.04,z, q*3.1,0.05,q*2.5, i,0, 1,1,1,0.6, 0); }
+    for(let i=0;i<4;i++){ const a = i*1.57+0.9, r = floorHalf+12, x = Math.cos(a)*r, z = Math.sin(a)*r, by = Y+0.2+Math.sin(time*1.3+i)*0.14;
+      ball([x,by,z], 0.6*s, RED, 0, 6); tube([x,by+0.4*s,z], [x+Math.sin(time+i)*0.15,by+2.0*s,z], 0.05, 0.04, WH); ball([x+Math.sin(time+i)*0.15,by+2.0*s,z], 0.14*s, [1.0,0.9,0.3], 0.6); }
+    /* sailboats drifting by */
+    for(let b=0;b<3;b++){
+      const a = time*0.018*(b%2 ? 1 : -1)+b*2.2, rad = 44+b*24, x = Math.cos(a)*rad, z = Math.sin(a)*rad, hd = a+(b%2 ? 0 : Math.PI), by = Y+0.25+Math.sin(time*1.2+b)*0.12;
+      const hull = b === 1 ? RED : (b === 2 ? [0.25,0.6,0.9] : WH);
+      push(spheres, x,by,z, 1.3*s,1.0*s,3.4*s, hd,0, hull[0],hull[1],hull[2],0, 6, 0, 0, N);
+      box(x,by+0.75*s,z, 1.6*s,0.2,4.2*s, WOOD, 3, N, hd);
+      tube([x,by+0.8*s,z], [x,by+6.2*s,z], 0.09, 0.06, WOOD, 0, 0, N);
+      push(cubes, x+Math.sin(hd)*0.9*s, by+3.6*s, z+Math.cos(hd)*0.9*s, 0.06,4.6*s,2.4*s, hd,0, 1,0.98,0.94,0, 0, 0, 0, N);
+      push(cubes, x-Math.sin(hd)*1.3*s, by+2.6*s, z-Math.cos(hd)*1.3*s, 0.06,2.6*s,1.5*s, hd,0, 1,0.86,0.5,0, 0, 0, 0, N);
+    }
+    /* clouds, and gulls circling overhead */
+    for(let i=0;i<10;i++){ const a = i*0.64+time*0.004, rad = 120+(i*37%70); cloud(Math.cos(a)*rad, 36+(i*13%26), Math.sin(a)*rad, 7+(i%3)*3, s, 0.55); }
+    for(let i=0;i<7;i++){
+      const a = time*0.22+i*0.9, rad = 24+i*4.5, x = Math.cos(a)*rad, z = Math.sin(a)*rad, y = 18+Math.sin(time*0.6+i)*3+i, hd = a+Math.PI/2, fl = Math.sin(time*7+i)*0.55;
+      box(x,y,z, 0.16*s,0.14*s,0.5*s, WH, 0, 0, hd);
+      for(const w of [-1,1]){ const wy = hd+w*Math.PI/2; push(cubes, x+Math.sin(wy)*0.55*s, y+Math.sin(fl)*0.3*s, z+Math.cos(wy)*0.55*s, 0.3*s,0.04,1.1*s, wy,-fl, 0.96,0.96,0.98,0, 0); }
     }
   },
   function desert(s){
-    const c = floorHalf-1.6, G = [0.36,0.62,0.36];
+    const Y = -2.3, c = floorHalf-1.6, G = [0.36,0.62,0.36], SAND = [0.93,0.78,0.52];
     for(const sx of [-1,1]) for(const sz of [-1,1]){
       const x = sx*c, z = sz*c, h = 2.8*s;
       tube([x,0,z], [x,h,z], 0.32, 0.28, G, 0, 3); ball([x,h,z], 0.28, G);
@@ -1729,20 +2059,30 @@ const PROPS = [
       tube([x,h*0.6,z], [x,h*0.6,z-0.6*sz*s], 0.15, 0.15, G); tube([x,h*0.6,z-0.6*sz*s], [x,h*0.92,z-0.6*sz*s], 0.15, 0.13, G, 0, 3);
       ball([x,h+0.3*s,z], 0.16*s, [0.98,0.5,0.62]);
     }
-    /* far pyramids rising out of the dunes */
-    const pyr = [[64,40,1.0],[-58,52,0.8],[30,-70,1.2]];
-    for(const p of pyr) for(let i=0;i<5;i++){
-      const w = (30-i*6)*p[2], hgt = 5*p[2];
-      push(cubes, p[0], -6-(1-s)*40+i*hgt, p[1], w,hgt,w, 0.4,0, 0.86-i*0.02,0.68-i*0.02,0.44,0, 3, 0, 0, 0.55);
-    }
+    /* dunes rolling away, pyramids with golden caps, an oasis, tents */
+    for(let i=0;i<14;i++){ const a = i*0.449+0.2, rad = 38+(i*17%50), q = 12+(i*7%14); push(spheres, Math.cos(a)*rad,Y-1,Math.sin(a)*rad, q*s,(3+(i%4)*1.6)*s,q*0.7*s, a,0, SAND[0]*(0.94+(i%3)*0.03),SAND[1]*(0.94+(i%3)*0.03),SAND[2],0, 0, 0, 0, 0.45); }
+    [[66,42,1.0],[-60,54,0.8],[32,-74,1.2]].forEach(p => {
+      for(let i=0;i<6;i++){ const w = (32-i*5.6)*p[2], hgt = 4.4*p[2]; push(cubes, p[0], Y-(1-s)*40+hgt*0.5+i*hgt, p[1], w,hgt,w, 0.4,0, 0.88-i*0.02,0.70-i*0.02,0.45,0, 3, 0, 0, 0.6); }
+      push(cubes, p[0], Y-(1-s)*40+4.4*p[2]*6.3, p[1], 2.4*p[2],2.6*p[2],2.4*p[2], 0.4,0, 1.0,0.84,0.3,0.3, 4, 0, 0, 0.6);
+    });
+    const ox = -44, oz = -40;
+    push(cyls, ox,Y+0.05,oz, 16*s,0.08,12*s, 0.3,0, 0.25,0.70,0.80,0.25, 0, 0, 0, 0.45);
+    for(let i=0;i<5;i++) palm(ox+Math.cos(i*1.3)*7, Y+0.1, oz+Math.sin(i*1.3)*5.5, 5+(i%2)*1.5, i*1.9, s, 0.45);
+    for(let i=0;i<3;i++){ const tx = 40+i*7, tz = -30+i*9; tube([tx,Y,tz], [tx,Y+3.4*s,tz], 2.6*s+0.01, 0.1, i%2 ? [0.86,0.36,0.30] : [0.94,0.90,0.80], 0, 5, 0.45); tube([tx,Y+3.4*s,tz], [tx,Y+4.2*s,tz], 0.05, 0.05, DK, 0, 0, 0.45); }
   },
   function space(s){
-    /* a ringed planet, a moon, drifting rocks, and beacons on the corners */
+    /* a ringed planet, a moon, a space station, drifting rocks, and beacons on the corners */
     push(spheres, 70,34,46, 20*s,20*s,20*s, 0.4,0.3, 0.86,0.56,0.40,0, 3, 0, 0, 0.9);
     push(cyls, 70,34,46, 62*s,0.5,62*s, 0.4,0.42, 0.95,0.82,0.62,0.4, 0, 0, 0, 0.9);
     push(spheres, -60,48,-30, 7*s,7*s,7*s, 0,0, 0.72,0.74,0.82,0, 0, 0, 0, 0.9);
-    for(let i=0;i<14;i++){
-      const a = i*0.449 + time*0.04*(i%2 ? 1 : -1), rad = 30+(i*5%16), sz = (1.0+(i%4)*0.7)*s;
+    const stx = -40, sty = 26, stz = 50, sr = time*0.15, MET = [0.70,0.74,0.84];
+    push(cyls, stx,sty,stz, 22*s,1.6*s,22*s, sr,1.2, MET[0],MET[1],MET[2],0, 4, 0, 0, 0.9);
+    push(cyls, stx,sty,stz, 17*s,1.9*s,17*s, sr,1.2, 0.05,0.04,0.12,0, 0, 0, 0, 0.9);
+    ball([stx,sty,stz], 3.2*s, MET, 0, 4, 0.9);
+    for(const w of [-1,1]){ push(cubes, stx+Math.sin(sr)*8*w*s,sty+Math.cos(1.2)*0,stz+Math.cos(sr)*8*w*s, 0.5*s,0.5*s,10*s, sr,0, MET[0],MET[1],MET[2],0, 4, 0, 0, 0.9);
+      push(cubes, stx+Math.sin(sr)*15*w*s,sty,stz+Math.cos(sr)*15*w*s, 6*s,0.15,5*s, sr,0.4, 0.2,0.35,0.85,0.25, 0, 0, 0, 0.9); }
+    for(let i=0;i<16;i++){
+      const a = i*0.393 + time*0.04*(i%2 ? 1 : -1), rad = 30+(i*5%16), sz = (1.0+(i%4)*0.7)*s;
       push(cubes, Math.cos(a)*rad, -4+(i*7%22)+Math.sin(time*0.3+i), Math.sin(a)*rad, sz,sz*0.8,sz*1.2, time*0.3+i, time*0.21+i*2, 0.30,0.28,0.38,0, 0);
     }
     const c = floorHalf-1.2;
@@ -1753,31 +2093,55 @@ const PROPS = [
     }
   },
   function ice(s){
-    const c = floorHalf-1.8;
+    const Y = -2.3, c = floorHalf-1.8;
     for(const sx of [-1,1]) for(const sz of [-1,1]){
       const x = sx*c, z = sz*c, yaw = Math.atan2(-x,-z), fx = Math.sin(yaw), fz = Math.cos(yaw);
       ball([x,0.5*s,z], 0.58*s, WH); ball([x,1.3*s,z], 0.42*s, WH); ball([x,1.92*s,z], 0.3*s, WH);
       tube([x+fx*0.28*s,1.92*s,z+fz*0.28*s], [x+fx*0.62*s,1.9*s,z+fz*0.62*s], 0.06*s+0.001, 0.005, [1.0,0.55,0.2]);
       push(cyls, x,2.2*s,z, 0.5*s,0.03,0.5*s, 0,0, DK[0],DK[1],DK[2],0, 0); tube([x,2.2*s,z], [x,2.5*s,z], 0.16*s+0.001, 0.17*s+0.001, DK);
       ball([x+fx*0.25*s-fz*0.1*s,2.02*s,z+fz*0.25*s+fx*0.1*s], 0.035*s, DK); ball([x+fx*0.25*s+fz*0.1*s,2.02*s,z+fz*0.25*s-fx*0.1*s], 0.035*s, DK);
+      tube([x,1.6*s,z], [x,1.75*s,z], 0.36*s+0.001, 0.36*s+0.001, RED);
     }
-    for(let i=0;i<10;i++){   /* icebergs around the lake */
-      const a = i*0.628+0.2, rad = floorHalf+9+(i*7%9), x = Math.cos(a)*rad, z = Math.sin(a)*rad, hgt = (6+(i*5%7))*s;
-      tube([x,-8,z], [x,-8+hgt+6*s,z], 3.2, 0.3, [0.78,0.92,1.0], 0, 6);
+    /* icebergs, snowy hills with pines, an igloo, penguins on the ice, falling snow */
+    for(let i=0;i<10;i++){ const a = i*0.628+0.2, rad = floorHalf+9+(i*7%9), x = Math.cos(a)*rad, z = Math.sin(a)*rad; tube([x,Y-1,z], [x,Y+(6+(i*5%7))*s,z], 3.2, 0.3, [0.78,0.92,1.0], 0, 6); }
+    for(let i=0;i<7;i++){ const a = i*0.9+0.5, rad = 62+(i*13%30), x = Math.cos(a)*rad, z = Math.sin(a)*rad, q = 18+(i%3)*6;
+      push(spheres, x,Y,z, q*s,(7+(i%2)*3)*s,q*0.8*s, a,0, 0.95,0.97,1.0,0, 0, 0, 0, 0.5);
+      for(let k=0;k<4;k++) pine(x+Math.cos(k*1.7+i)*q*0.45, Y+(4+(i%2)*2)*s, z+Math.sin(k*1.7+i)*q*0.35, 6+(k%2)*2, s, 0.5); }
+    const ix = floorHalf+14, iz = -8;
+    push(cyls, ix,Y+0.1,iz, 13*s,0.3,10*s, 0.5,0, 0.92,0.96,1.0,0, 0);
+    push(domes, ix,Y+0.2,iz, 3.2*s,3.2*s,3.2*s, 0,0, 0.94,0.97,1.0,0, 3);
+    box(ix-2.9*s,Y+0.9*s,iz, 1.6*s,1.5*s,1.5*s, [0.9,0.95,1.0], 3); box(ix-3.72*s,Y+0.75*s,iz, 0.06,1.1*s,0.9*s, [0.15,0.2,0.35]);
+    for(let i=0;i<5;i++){
+      const px = -floorHalf-10+(i%2)*3, pz = -9+i*4.5, wob = Math.sin(time*3+i)*0.12, py = Y+0.3;
+      push(cyls, px,Y+0.1,pz, 4*s,0.25,3.4*s, i,0, 0.92,0.96,1.0,0, 0);
+      push(spheres, px,py+0.75*s,pz, 0.42*s,0.75*s,0.4*s, wob,0, 0.12,0.12,0.18,0, 6); push(spheres, px+0.2*s,py+0.7*s,pz, 0.3*s,0.56*s,0.3*s, wob,0, 0.97,0.97,0.95,0, 0);
+      ball([px+0.08*s,py+1.55*s,pz], 0.3*s, [0.12,0.12,0.18], 0, 6); tube([px+0.3*s,py+1.52*s,pz], [px+0.6*s,py+1.46*s,pz], 0.09*s+0.001, 0.01, [1.0,0.62,0.15]);
+      ball([px+0.28*s,py+1.65*s,pz+0.13*s], 0.045*s, WH); ball([px+0.28*s,py+1.65*s,pz-0.13*s], 0.045*s, WH);
+      for(const w of [-1,1]) push(cubes, px,py+0.85*s,pz+0.42*w*s, 0.2*s,0.6*s,0.06, wob,0.4*w+wob*w, 0.12,0.12,0.18,0, 0);
+      tube([px+0.1*s,py,pz+0.15*s], [px+0.4*s,py,pz+0.2*s], 0.1*s+0.001, 0.07*s+0.001, [1.0,0.62,0.15]); tube([px+0.1*s,py,pz-0.15*s], [px+0.4*s,py,pz-0.2*s], 0.1*s+0.001, 0.07*s+0.001, [1.0,0.62,0.15]);
     }
-    for(let i=0;i<70;i++){   /* snow */
-      const x = ((i*37.7)%60)-30 + Math.sin(time*0.7+i)*0.8, z = ((i*91.3)%60)-30, y = 22 - ((time*2.4 + i*1.9) % 24);
+    for(let i=0;i<80;i++){
+      const x = ((i*37.7)%60)-30 + Math.sin(time*0.7+i)*0.8, z = ((i*91.3)%60)-30, y = 22 - ((time*2.4 + i*1.9) % 25);
       push(spheres, x,y,z, 0.06*s,0.06*s,0.06*s, 0,0, 1,1,1,0.9, 0);
     }
   },
   function lava(s){
-    push(cubes, 0,-16-(1-s)*40,0, 500,1,500, 0,0, 1.0,0.45,0.10,0.92, 0);
-    for(let i=0;i<9;i++){
-      const a = i*0.698+0.3, rad = floorHalf+8+(i*5%10), x = Math.cos(a)*rad, z = Math.sin(a)*rad;
-      tube([x,-17,z], [x,-17+(16+(i*3%9))*s,z], 3.4, 0.25, [0.22,0.16,0.18], 0, 3);
+    const Y = -2.3, RK = [0.22,0.16,0.18];
+    for(let i=0;i<10;i++){
+      const a = i*0.628+0.3, rad = floorHalf+8+(i*5%10), x = Math.cos(a)*rad, z = Math.sin(a)*rad;
+      tube([x,Y-2,z], [x,Y+(8+(i*3%9))*s,z], 3.4, 0.25, RK, 0, 3);
     }
-    for(let i=0;i<40;i++){   /* embers */
-      const x = ((i*53.1)%56)-28, z = ((i*29.7)%56)-28, y = -12 + ((time*3.0 + i*2.3) % 30), q = 0.09*s;
+    /* a volcano spilling lava, burnt trees, floating crusts, embers */
+    const vx = 20, vz = -84, vt = Y+44*s;
+    tube([vx,Y-1,vz], [vx,vt,vz], 46, 9, [0.26,0.18,0.19], 0, 3, 0.5);
+    ball([vx,vt-1,vz], 8*s, [1.0,0.5,0.12], 0.9, 0, 0.5);
+    for(let i=0;i<4;i++){ const a = i*1.4+0.6; tube([vx+Math.cos(a)*7,vt-1,vz+Math.sin(a)*7], [vx+Math.cos(a)*34,Y+4,vz+Math.sin(a)*34], 1.6*s+0.01, 2.6*s+0.01, [1.0,0.42,0.08], 0.85, 0, 0.5); }
+    for(let i=0;i<7;i++){ const q = (time*1.2+i*2.7)%20, r = (3+q*0.4)*s; push(spheres, vx+Math.sin(i*2.1)*q*0.3, vt+3+q, vz+q*0.3, r,r*0.8,r, 0,0, 0.30,0.24,0.26,0.35, 0, 0, 0, 0.5); }
+    for(let i=0;i<8;i++){ const a = i*0.785+0.1, rad = floorHalf+16+(i*7%12), x = Math.cos(a)*rad, z = Math.sin(a)*rad;
+      push(cyls, x,Y+0.12,z, (5+(i%3)*2)*s,0.3,(4+(i%2)*2)*s, a,0, RK[0],RK[1],RK[2],0, 0);
+      if(i%2){ tube([x,Y+0.2,z], [x+0.3,Y+3.2*s,z], 0.2*s+0.01, 0.1*s+0.01, [0.14,0.10,0.11]); tube([x+0.2,Y+2.0*s,z], [x+1.2*s,Y+2.9*s,z+0.3], 0.09, 0.03, [0.14,0.10,0.11]); tube([x+0.25,Y+2.5*s,z], [x-0.8*s,Y+3.4*s,z-0.4], 0.08, 0.03, [0.14,0.10,0.11]); } }
+    for(let i=0;i<44;i++){
+      const x = ((i*53.1)%56)-28, z = ((i*29.7)%56)-28, y = -3 + ((time*3.0 + i*2.3) % 24), q = 0.09*s;
       push(cubes, x+Math.sin(time+i)*0.6,y,z, q,q,q, time+i, time*1.3+i, 1.0,0.6,0.15,0.9, 0);
     }
   }
@@ -1785,27 +2149,74 @@ const PROPS = [
 
 function buildWorld(){
   const A = THEMES[th.a], B = THEMES[th.b], t = th.w, half = floorHalf, kf = half/22;
-  /* the island: its top is painted by the floor shader; underneath, stone steps and a hanging crystal */
-  const side = mixc(A.side, B.side, t);
-  push(cubes, 0,-0.6,0, half*2,1.2,half*2, 0,0, side[0],side[1],side[2],0, 1);
-  const steps = [[38,2.2,-2.3,0.92],[30,2.6,-4.7,0.80],[20,3.0,-7.5,0.68],[9,3.4,-10.7,0.58]];
-  for(const st of steps) push(cubes, 0,st[2],0, st[0]*kf,st[1],st[0]*kf, 0,0, side[0]*st[3],side[1]*st[3],side[2]*st[3],0, 3);
-  tube([0,-12.4,0], [0,-18.5,0], 2.4*kf, 0.06, mixc(A.pal[0], B.pal[0], t), 0, 6);
+  const wSpace = (th.a === 2 ? 1-t : 0) + (th.b === 2 ? t : 0), land = th.a === 2 && th.b === 2 ? 0 : 1-wSpace;
+  const seaY = lerp(SEA[th.a], SEA[th.b], t), side = mixc(A.side, B.side, t), dark = dim(side, 0.7);
 
-  /* cover blocks: body, a lighter cap and, when standing on the floor, a darker plinth */
+  /* the sea (or dunes, ice, lava) all the way to the horizon */
+  push(cubes, 0,seaY-0.5,0, 900,1,900, 0,0, 0.2,0.5,0.6,0, 7);
+
+  /* the deck: top painted by the floor shader, fascia boards round the rim, a frame underneath */
+  push(cubes, 0,-0.3,0, half*2,0.6,half*2, 0,0, side[0],side[1],side[2],0, 1);
+  box(0,-0.74,0, half*2-1.0,0.28,half*2-1.0, dark);
+  for(const q of [-1,1]){ box(0,-0.34,q*(half+0.07), half*2+0.28,0.74,0.14, dark, 3); box(q*(half+0.07),-0.34,0, 0.14,0.74,half*2+0.28, dark, 3); }
+  for(let i=-2;i<=2;i++){ box(i*half*0.4,-0.98,0, 0.34,0.26,half*2-1.4, dark); box(0,-1.02,i*half*0.4, half*2-1.4,0.2,0.3, dark); }
+  if(land > 0.02){
+    /* stilts into the water with weed at the waterline, braces between them, life rings, a ladder */
+    const g = half-1.3, WET = [0.22,0.34,0.26];
+    for(const gx of [-1,0,1]) for(const gz of [-1,0,1]){
+      if(!gx && !gz) continue;
+      const x = gx*g, z = gz*g;
+      tube([x,-0.7,z], [x,seaY-1.4,z], 0.42*land, 0.5*land, dark, 0, 3);
+      tube([x,seaY+0.5,z], [x,seaY-0.3,z], 0.50*land, 0.58*land, WET);
+      tube([x,-1.25,z], [x,-1.4,z], 0.5*land, 0.5*land, DK);
+    }
+    for(const q of [-1,1]) for(const w of [-1,1]){
+      tube([q*g,-0.9,w*g], [q*g,seaY+0.3,0], 0.11*land, 0.11*land, dark); tube([q*g,-0.9,0], [q*g,seaY+0.3,w*g], 0.11*land, 0.11*land, dark);
+      tube([w*g,-0.9,q*g], [0,seaY+0.3,q*g], 0.11*land, 0.11*land, dark); tube([0,-0.9,q*g], [w*g,seaY+0.3,q*g], 0.11*land, 0.11*land, dark);
+    }
+    for(const q of [-1,1]){
+      tube([half*0.45,-0.75,q*(half+0.12)], [half*0.45,-0.75,q*(half+0.3)], 0.42*land, 0.42*land, WH); tube([half*0.45,-0.75,q*(half+0.3)], [half*0.45,-0.75,q*(half+0.31)], 0.2*land, 0.2*land, DK);
+      tube([q*(half+0.12),-0.75,-half*0.45], [q*(half+0.3),-0.75,-half*0.45], 0.42*land, 0.42*land, RED); tube([q*(half+0.3),-0.75,-half*0.45], [q*(half+0.31),-0.75,-half*0.45], 0.2*land, 0.2*land, DK);
+    }
+    for(const q of [-0.35,0.35]) tube([half+0.22,0.5*land,q-half*0.2], [half+0.22,seaY-0.4,q-half*0.2], 0.06*land, 0.06*land, DK);
+    for(let i=0;i<7;i++) tube([half+0.22,0.2-i*0.42,-0.35-half*0.2], [half+0.22,0.2-i*0.42,0.35-half*0.2], 0.045*land, 0.045*land, WH);
+  }
+  if(wSpace > 0.02){
+    /* in space the deck rides a chunk of rock with a crystal underneath */
+    const steps = [[38,2.2,-2.3,0.92],[30,2.6,-4.7,0.80],[20,3.0,-7.5,0.68],[9,3.4,-10.7,0.58]];
+    for(const st of steps) push(cubes, 0,st[2],0, st[0]*kf*wSpace,st[1],st[0]*kf*wSpace, 0,0, side[0]*st[3]+0.08,side[1]*st[3]+0.08,side[2]*st[3]+0.12,0, 3);
+    tube([0,-12.4,0], [0,-12.4-6*wSpace,0], 2.4*kf*wSpace, 0.06, mixc(A.pal[0], B.pal[0], t), 0, 6);
+  }
+
+  /* cover blocks: body, cap, plinth, corner posts; tall ones are totems with faces; low ones carry a plant */
   for(let i=1;i<NBOX;i++){
     const b = boxes[i], k = b.col; if(b.y1 < 0.05) continue;
+    const lite = [Math.min(1,k[0]*1.08+0.04), Math.min(1,k[1]*1.08+0.04), Math.min(1,k[2]*1.08+0.04)], dk = [k[0]*0.72,k[1]*0.68,k[2]*0.78];
     push(cubes, b.cx,b.cy,b.cz, b.sx,b.sy,b.sz, 0,0, k[0],k[1],k[2],0, 3);
-    push(cubes, b.cx,b.y1-0.07,b.cz, b.sx+0.2,0.14,b.sz+0.2, 0,0, Math.min(1,k[0]*1.08+0.04),Math.min(1,k[1]*1.08+0.04),Math.min(1,k[2]*1.08+0.04),0, 0);
-    if(b.y0 < 0.3) push(cubes, b.cx,b.y0+0.09,b.cz, b.sx+0.18,0.18,b.sz+0.18, 0,0, k[0]*0.72,k[1]*0.68,k[2]*0.78,0, 0);
-    else push(cubes, b.cx,b.y0+0.05,b.cz, b.sx*0.6,0.2,b.sz*0.6, 0,0, k[0]*0.6,k[1]*0.6,k[2]*0.7,0, 0);
-    if(b.sy > 4){ tube([b.cx,b.y1,b.cz], [b.cx,b.y1+0.25,b.cz], 0.22, 0.1, DK); ball([b.cx,b.y1+0.25+b.sx*0.2,b.cz], b.sx*0.2, mixc(A.pal[2], B.pal[2], t), 0, 6); }
+    box(b.cx,b.y1-0.07,b.cz, b.sx+0.2,0.14,b.sz+0.2, lite);
+    if(b.y0 < 0.3) box(b.cx,b.y0+0.09,b.cz, b.sx+0.18,0.18,b.sz+0.18, dk);
+    else { box(b.cx,b.y0+0.05,b.cz, b.sx*0.6,0.2,b.sz*0.6, dk); tube([b.cx,b.y0,b.cz], [b.cx,b.y0-0.5,b.cz], Math.min(b.sx,b.sz)*0.22, 0.05, lite, 0.4); }
+    if(b.sy > 0.5) for(const qx of [-1,1]) for(const qz of [-1,1]) box(b.cx+qx*(b.sx/2-0.03), b.cy, b.cz+qz*(b.sz/2-0.03), 0.16,b.sy-0.02,0.16, dk);
+    if(b.sy > 4){
+      tube([b.cx,b.y1,b.cz], [b.cx,b.y1+0.25,b.cz], 0.22, 0.1, DK); ball([b.cx,b.y1+0.25+b.sx*0.2,b.cz], b.sx*0.2, mixc(A.pal[2], B.pal[2], t), 0, 6);
+      for(const f of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const fx = b.cx+f[0]*(b.sx/2+0.01), fz = b.cz+f[1]*(b.sz/2+0.01), px = f[1], pz = f[0], ey = b.y0+b.sy*0.72, w = Math.min(b.sx,b.sz);
+        for(const q of [-1,1]){ ball([fx+px*q*w*0.22, ey, fz+pz*q*w*0.22], w*0.13, WH); ball([fx+px*q*w*0.22+f[0]*w*0.09, ey, fz+pz*q*w*0.22+f[1]*w*0.09], w*0.06, DK); }
+        push(cubes, fx,ey+w*0.2,fz, f[0] ? 0.08 : w*0.7, 0.1, f[0] ? w*0.7 : 0.08, 0,0, dk[0],dk[1],dk[2],0, 0);
+        push(cubes, fx,ey-w*0.36,fz, f[0] ? 0.08 : w*0.5, w*0.16, f[0] ? w*0.5 : 0.08, 0,0, DK[0],DK[1],DK[2],0, 0);
+        for(let q=-1;q<=1;q++) push(cubes, fx+px*q*w*0.15+f[0]*0.03,ey-w*0.31,fz+pz*q*w*0.15+f[1]*0.03, f[0] ? 0.05 : w*0.1, w*0.07, f[0] ? w*0.1 : 0.05, 0,0, WH[0],WH[1],WH[2],0, 0);
+      }
+    } else if(b.y0 < 0.3 && b.sy < 1.8 && b.sy > 0.5 && i%2 === 0 && land > 0.5){
+      const px = b.cx+b.sx*0.3, pz = b.cz-b.sz*0.3, py = b.y1;
+      tube([px,py,pz], [px,py+0.32,pz], 0.2, 0.26, [0.80,0.42,0.30]);
+      for(let q=0;q<5;q++){ const a = q*1.257+i; push(cubes, px+Math.sin(a)*0.3, py+0.62, pz+Math.cos(a)*0.3, 0.2,0.03,0.72, a,-0.7, 0.30,0.66,0.34,0, 0); }
+    }
   }
   if(th.a === th.b || t >= 1) PROPS[th.b](1);
   else { if(t < 0.98) PROPS[th.a](1-t); if(t > 0.02) PROPS[th.b](t); }
 
   /* the referee: a huge eye in the sky that watches the camera and blinks */
-  { const ex = 0, ey = 52, ez = -120, dx = cam.x-ex, dy = cam.y-ey, dz = cam.z-ez, R = 22;
+  { const ex = 0, ey = 58, ez = -120, dx = cam.x-ex, dy = cam.y-ey, dz = cam.z-ez, R = 20;
     const ic = mixc(A.pal[4], B.pal[4], t);
     const yaw = Math.atan2(dx,dz), pit = -Math.atan2(dy, Math.hypot(dx,dz));
     const bp = (time*0.11) % 1, blink = bp < 0.03 ? Math.sin(bp/0.03*Math.PI) : 0;
@@ -1827,10 +2238,34 @@ function buildWorld(){
     const o = [cam.x+cam.r[0]*0.25-cam.u[0]*0.22+cam.f[0]*0.6, cam.y+cam.r[1]*0.25-cam.u[1]*0.22+cam.f[1]*0.6, cam.z+cam.r[2]*0.25-cam.u[2]*0.22+cam.f[2]*0.6];
     tube(o, [player.hook.x,player.hook.y,player.hook.z], 0.025, 0.02, [0.96,0.52,0.62], 0.3, 0);
   }
+  /* whirlpools and whoopee mines */
+  for(const z of zonesAll){
+    if(z.gone) continue;
+    if(z.type === 'vortex'){
+      const q = 0.7+0.15*Math.sin(time*9);
+      push(spheres, z.x,z.y,z.z, q,q,q, 0,0, 0.30,0.16,0.50,0.2, 6, 0.2);
+      for(let i=0;i<10;i++){ const a = time*5+i*0.628, r = 1.2+(i%3)*0.9; ball([z.x+Math.cos(a)*r, z.y+Math.sin(a*1.3)*0.5, z.z+Math.sin(a)*r], 0.11, [0.62,0.45,0.95], 0.7); }
+    } else {
+      const col = LOOKS[z.owner.look].coat, puff = 1+0.06*Math.sin(time*4+z.x);
+      push(spheres, z.x,z.y+0.05,z.z, 0.46*puff,0.13*puff,0.46*puff, 0,0, 1.0,0.56,0.70,0, 6);
+      tube([z.x+0.4,z.y+0.06,z.z], [z.x+0.66,z.y+0.06,z.z], 0.07, 0.045, [0.96,0.46,0.62], 0, 6);
+      ball([z.x,z.y+0.2,z.z], 0.07, col, 0.5);
+    }
+  }
   for(const s of shots){
     const L = LOOKS[s.owner.look].coat, sp = Math.hypot(s.vx,s.vy,s.vz)||1, r = Math.min(1,L[0]*0.6+0.4), g = Math.min(1,L[1]*0.6+0.4), b = Math.min(1,L[2]*0.6+0.4);
-    push(spheres, s.x,s.y,s.z, s.r,s.r,s.r, 0,0, r,g,b,0.8, 0, 0.18);
-    for(let k=1;k<=3;k++){ const q = s.r*(1-k*0.22); push(spheres, s.x-s.vx/sp*k*s.r*1.5, s.y-s.vy/sp*k*s.r*1.5, s.z-s.vz/sp*k*s.r*1.5, q,q,q, 0,0, r,g,b,0.8, 0); }
+    const shape = WEAPONS[s.w].shape;
+    if(shape === 'disc'){
+      push(cyls, s.x,s.y,s.z, s.r*2.2,0.05,s.r*2.2, time*20,0.25, 0.98,0.82,0.30,0.25, 4);
+      ball([s.x,s.y,s.z], s.r*0.3, [r,g,b], 0.8);
+    } else if(shape === 'tri'){
+      const q = s.r*1.5, a0 = time*6;
+      for(let k=0;k<3;k++){ const a = a0+k*2.094, a2 = a0+(k+1)*2.094; tube([s.x+Math.cos(a)*q, s.y+Math.sin(a)*q, s.z], [s.x+Math.cos(a2)*q, s.y+Math.sin(a2)*q, s.z], 0.035, 0.035, [0.9,0.92,0.98], 0.6, 4); }
+      ball([s.x,s.y,s.z], s.r*0.4, [r,g,b], 0.8);
+    } else {
+      push(spheres, s.x,s.y,s.z, s.r,s.r,s.r, 0,0, r,g,b,0.8, 0, 0.18);
+      for(let k=1;k<=3;k++){ const q = s.r*(1-k*0.22); push(spheres, s.x-s.vx/sp*k*s.r*1.5, s.y-s.vy/sp*k*s.r*1.5, s.z-s.vz/sp*k*s.r*1.5, q,q,q, 0,0, r,g,b,0.8, 0); }
+    }
   }
   for(const p of parts){ const q = p.size*Math.min(1, p.life/p.max*2.5); push(cubes, p.x,p.y,p.z, q,q,q, p.rot+p.life*3, p.rot*2+p.life*2, p.r,p.g,p.b,0.6, 0); }
 }
@@ -1840,8 +2275,10 @@ function buildGun(){
   const P = player, pi = Math.min(1, P.infl), rc = P.recoil, id = WEAPONS[P.weapon].id;
   const bob = Math.sin(P.walk)*0.012*P.moveAmt, sway = Math.cos(P.walk*0.5)*0.008*P.moveAmt;
   const jx = P.dashing ? Math.sin(time*70)*0.006 : 0;
-  const dl = Math.hypot(0.07,0.05,1), d = [-0.07/dl, 0.05/dl, -1/dl], sc = id === 'tuba' ? 0.58 : id === 'whistle' ? 0.95 : 0.9;
-  const A = [0.27+jx+sway, -0.27+bob-pi*0.03, -0.36+rc*(id === 'tuba' ? 0.1 : id === 'kazoo' ? 0.025 : 0.06)];
+  const dl = Math.hypot(0.07,0.05,1), d = [-0.07/dl, 0.05/dl, -1/dl];
+  const sc = id === 'tuba' ? 0.58 : id === 'mortar' ? 0.8 : id === 'accordion' ? 0.7 : id === 'vuvu' ? 0.82 : id === 'whistle' ? 0.95 : 0.9;
+  const kick = id === 'tuba' || id === 'mortar' ? 0.1 : id === 'kazoo' || id === 'accordion' ? 0.02 : 0.06;
+  const A = [0.27+jx+sway, -0.27+bob-pi*0.03, -0.36+rc*kick];
   const caps = drawWeapon(P.weapon, A, d, sc, 1+0.55*rc, rc);
   const mid = caps[1], palm = [mid[0]+0.05, mid[1]-0.105, mid[2]+0.005];
   push(spheres, palm[0],palm[1],palm[2], 0.05,0.062,0.085, 0,0, WH[0],WH[1],WH[2],0, 0);
@@ -1865,7 +2302,7 @@ function render(){
 
   const P = player, pi = Math.min(1, P.infl), sk = reduceMotion ? 0.25 : 1;
   if(!started){
-    const a = time*0.14, rad = floorHalf+9; const ex = Math.sin(a)*rad, ez = Math.cos(a)*rad, ey = 10;
+    const a = time*0.14, rad = floorHalf+11; const ex = Math.sin(a)*rad, ez = Math.cos(a)*rad, ey = 9;
     setCamera(ex,ey,ez, Math.atan2(-ex,-ez), Math.atan2(2-ey, rad), 0, 62);
   } else {
     const hc = headC(P), sh = shake*shake*sk;
