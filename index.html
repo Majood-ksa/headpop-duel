@@ -137,7 +137,7 @@ kbd{font-family:var(--body);font-weight:700;background:var(--milk);color:var(--p
     <ol id="roster" hidden></ol>
     <ul id="mRules">
       <li>Every hit pumps air into a head. A full head pops. First to 7 pops wins.</li>
-      <li>A swollen head makes you floaty. Hold Shift to let the air out and fly.</li>
+      <li>A swollen head makes you floaty. Hold Shift to let the air out; you walk slower while it hisses.</li>
       <li>The map transforms in the middle of the fight, and each world has its own rule. Fall off the deck and you are out.</li>
     </ul>
     <div class="row" id="nameRow">
@@ -181,7 +181,7 @@ kbd{font-family:var(--body);font-weight:700;background:var(--milk);color:var(--p
       <button class="seg" id="joinBtn" type="button">Join</button>
       <p id="netMsg" role="status"></p>
     </div>
-    <p class="keys" id="keys">WASD move · mouse aim · click fire · Space jump · Q ability · Shift or right-click deflate and fly · M mute · Esc pause</p>
+    <p class="keys" id="keys">WASD move · mouse aim · click fire · Space jump · Q ability · Shift or right-click deflate · M mute · Esc pause</p>
   </div>
 </div>
 <div id="err"></div>
@@ -867,16 +867,18 @@ function unstick(e){
 }
 function steer(e, wx, wz, speed, dt){
   if(e.hook) return;
-  const k = e.dashing ? 1.5 : e.onGround ? 12*TH().fric : (1.5 + 3*e.infl);
+  const k = e.onGround ? 12*TH().fric : (1.5 + 3*e.infl);
   const t = 1 - Math.exp(-k*dt);
   e.vx += (wx*speed - e.vx)*t; e.vz += (wz*speed - e.vz)*t;
 }
-function applyDash(e, dx,dy,dz, dt){
+/* letting the air out: the head just shrinks, nobody gets pushed anywhere ("dashing" is the old name of the flag) */
+function deflate(e, dt){
   e.dashing = true;
-  e.vx += dx*40*dt; e.vy += dy*40*dt + 14*dt; e.vz += dz*40*dt;
-  const sp = Math.hypot(e.vx,e.vy,e.vz); if(sp > 24){ const k = 24/sp; e.vx *= k; e.vy *= k; e.vz *= k; }
   e.infl = Math.max(0, e.infl - 0.24*dt);
-  if(Math.random() < dt*45){ const h = headC(e); spawnP(h.x-dx*h.R, h.y-dy*h.R, h.z-dz*h.R, 1, 2, [1,0.96,0.9], 0.16, 0.5, -1, -dx*6,-dy*6,-dz*6); }
+  if(Math.random() < dt*45){
+    const h = headC(e), a = Math.random()*6.283, dx = Math.cos(a), dz = Math.sin(a);
+    spawnP(h.x+dx*h.R, h.y+h.R*0.2, h.z+dz*h.R, 1, 2, [1,0.96,0.9], 0.16, 0.5, -1, dx*3, 1.5, dz*3);
+  }
 }
 function anim(e, dt){
   e.recoil = Math.max(0, e.recoil - dt*6); e.squash = Math.max(0, e.squash - dt*3);
@@ -920,8 +922,8 @@ function updatePlayer(dt, dtReal){
   P.strafeIn = s;
   const act = state === 'play' && !frozen;
   P.dashing = false;
-  if(act && (K.ShiftLeft || K.ShiftRight || mouse.r) && P.infl > 0.02){ const d = aimDir(P); applyDash(P, d[0],d[1],d[2], dt); }
-  steer(P, wx, wz, P.shrinkT > 0 ? 11 : 8.5, dt);
+  if(act && (K.ShiftLeft || K.ShiftRight || mouse.r) && P.infl > 0.02) deflate(P, dt);
+  steer(P, wx, wz, (P.shrinkT > 0 ? 11 : 8.5)*(P.dashing ? 0.6 : 1), dt);
   if(K.Space && P.onGround && !frozen) P.vy = 7.6;
   if(act && mouse.l && P.cool <= 0) fire(P);
   if(act && K.KeyQ && !qHeld) useAbility(P);
@@ -960,16 +962,12 @@ function updateBot(B, dt){
   if(B.onGround && Math.random() < 0.3*dt) B.vy = 7.6;
 
   const outside = Math.abs(B.x) > floorHalf-2.5 || Math.abs(B.z) > floorHalf-2.5 || B.y < -0.5;
-  if(act && outside && B.infl > 0.04){
-    const l = Math.hypot(B.x,B.z)||1; applyDash(B, -B.x/l*0.8, 0.6, -B.z/l*0.8, dt);
-  } else if(act && B.dashT > 0){
-    B.dashT -= dt; applyDash(B, B.dashDir[0],B.dashDir[1],B.dashDir[2], dt); if(B.infl <= 0.03) B.dashT = 0;
+  if(act && B.dashT > 0){
+    B.dashT -= dt; deflate(B, dt); if(B.infl <= 0.03) B.dashT = 0;
   } else if(act && B.infl > D.dashAt && Math.random() < 1.3*dt){
-    const sd = B.strafe || 1; let ddx = -dz*sd, ddz = dx*sd;
-    if(Math.abs(B.x+ddx*7) > lim || Math.abs(B.z+ddz*7) > lim){ const l = Math.hypot(B.x,B.z)||1; ddx = -B.x/l; ddz = -B.z/l; }
-    B.dashDir = [ddx*0.9, 0.2, ddz*0.9]; B.dashT = 0.3+Math.random()*0.3;
+    B.dashT = 0.5+Math.random()*0.6;
   }
-  steer(B, wx, wz, D.speed*(B.shrinkT > 0 ? 1.3 : 1), dt);
+  steer(B, wx, wz, D.speed*(B.shrinkT > 0 ? 1.3 : 1)*(B.dashing ? 0.6 : 1), dt);
 
   const d3 = Math.hypot(ph.x-bh.x, ph.y-bh.y, ph.z-bh.z), tof = d3/W.speed;
   const tx = ph.x + P.vx*tof*D.lead, ty = ph.y - 0.3 + P.vy*tof*D.lead*0.4, tz = ph.z + P.vz*tof*D.lead;
@@ -1416,7 +1414,7 @@ function hud(dt){
   if(bannerT > 0){ bannerT -= dt; if(bannerT <= 0) $('event').classList.remove('on'); }
   if(feedLines.length){ let ch = false; for(const f of feedLines) f.t -= dt; while(feedLines.length && feedLines[0].t <= 0){ feedLines.shift(); ch = true; } if(ch) drawFeed(); }
   const tip = $('tip');
-  const want = pi > 0.3 && state === 'play' && !P.dead ? 'Your head is full of air. Hold <kbd>Shift</kbd> to let it out and fly.' : '';
+  const want = pi > 0.3 && state === 'play' && !P.dead ? 'Your head is full of air. Hold <kbd>Shift</kbd> to let it out.' : '';
   if(tip.dataset.t !== want){ tip.dataset.t = want; tip.innerHTML = want; }
   /* name tags over the other players, and the one you are aiming at */
   const W2 = canvas.clientWidth, H2 = canvas.clientHeight, box = $('tags');
